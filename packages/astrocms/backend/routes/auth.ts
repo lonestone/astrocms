@@ -21,7 +21,7 @@ authRoutes.post('/login', async (c) => {
   if (!isAuthRequired()) {
     return c.json({ error: 'Auth not configured' }, 400)
   }
-  const body = await c.req.json().catch(() => ({}))
+  const body = (await c.req.json().catch(() => ({}))) as { password?: unknown }
   const password = typeof body?.password === 'string' ? body.password : ''
   if (!checkPassword(password)) {
     return c.json({ error: 'Invalid password' }, 401)

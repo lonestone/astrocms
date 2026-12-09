@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { streamText, convertToModelMessages } from 'ai'
+import { streamText, convertToModelMessages, type UIMessage } from 'ai'
 import { claudeCode } from 'ai-sdk-provider-claude-code'
 import type { CanUseTool } from 'ai-sdk-provider-claude-code'
 import {
@@ -233,7 +233,10 @@ claudeRoutes.post('/login/code', async (c) => {
 
 // AI SDK chat endpoint - compatible with assistant-ui
 claudeRoutes.post('/chat', async (c) => {
-  const body = await c.req.json()
+  const body = (await c.req.json()) as {
+    messages: UIMessage[]
+    sessionId?: string
+  }
   const { messages } = body
   const sessionId = c.req.query('sessionId') || body.sessionId
 
@@ -295,7 +298,11 @@ claudeRoutes.get('/permissions/events', (c) => {
 // Respond to a permission request
 claudeRoutes.post('/permissions/:id/respond', async (c) => {
   const id = c.req.param('id')
-  const { behavior, message, updatedInput } = await c.req.json()
+  const { behavior, message, updatedInput } = (await c.req.json()) as {
+    behavior?: string
+    message?: string
+    updatedInput?: Record<string, unknown>
+  }
 
   if (!pendingPermission || pendingPermission.id !== id) {
     return c.json({ error: 'No matching pending permission' }, 404)
