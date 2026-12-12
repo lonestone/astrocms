@@ -7,6 +7,8 @@ import config from './website.config'
 
 export default defineConfig({
   site: config.site,
+  // A fixed port, so it never takes the one of another project.
+  server: { port: 6113 },
   integrations: [mdx()],
   markdown: {
     processor: unified({
