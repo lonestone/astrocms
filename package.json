@@ -12,5 +12,9 @@
   "workspaces": [
     "packages/*",
     "example"
-  ]
+  ],
+  "overrides": {
+    "css-what": "^8.1.0",
+    "css-select": "^7.0.0"
+  }
 }
