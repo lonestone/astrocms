@@ -16,6 +16,7 @@ import { configRoutes } from './routes/config.js'
 import { collectionsRoutes } from './routes/collections.js'
 import { authRoutes } from './routes/auth.js'
 import { authMiddleware } from './auth.js'
+import { createDevProxy } from './dev-proxy.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const config = await loadConfig()
@@ -33,13 +34,7 @@ const port = parsePortArg(process.argv) ?? 4001
 const CMS_PREFIX = '/astrocms'
 const devPort = process.env.ASTROCMS_DEV_PORT
 
-// Vite may bind to either IPv4 (127.0.0.1) or IPv6 (::1) depending on the
-// host OS resolution of "localhost". Try both and remember which one answered.
-let preferredDevHost: string | null = null
-function devHostCandidates(): string[] {
-  if (preferredDevHost) return [preferredDevHost]
-  return ['127.0.0.1', '[::1]']
-}
+const devProxy = devPort ? createDevProxy(devPort) : null
 
 const app = new Hono()
 app.use('*', cors())
@@ -106,45 +101,9 @@ if (!isDev) {
 
 app.route(CMS_PREFIX, cms)
 
-if (devPort) {
+if (devProxy) {
   // Pass-through proxy to the website dev server for any path outside /astrocms
-  app.all('*', async (c) => {
-    const incoming = new URL(c.req.url)
-    const pathAndQuery = incoming.pathname + incoming.search
-    const headers = new Headers(c.req.raw.headers)
-    headers.delete('host')
-    const init: RequestInit & { duplex?: 'half' } = {
-      method: c.req.method,
-      headers,
-      redirect: 'manual',
-    }
-    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
-      init.body = c.req.raw.body as any
-      init.duplex = 'half'
-    }
-    let lastErr: unknown
-    for (const host of devHostCandidates()) {
-      try {
-        const res = await fetch(
-          `http://${host}:${devPort}${pathAndQuery}`,
-          init
-        )
-        preferredDevHost = host
-        const respHeaders = new Headers(res.headers)
-        respHeaders.delete('content-encoding')
-        respHeaders.delete('content-length')
-        return new Response(res.body, {
-          status: res.status,
-          statusText: res.statusText,
-          headers: respHeaders,
-        })
-      } catch (err) {
-        lastErr = err
-      }
-    }
-    const msg = (lastErr as any)?.message ?? String(lastErr)
-    return c.text(`Dev server unavailable on port ${devPort}: ${msg}`, 502)
-  })
+  app.all('*', devProxy.handleRequest)
 } else {
   app.get('/', (c) => c.redirect(`${CMS_PREFIX}/`))
 }
@@ -153,6 +112,7 @@ const requestedPort = port
 
 function tryListen(port: number, maxAttempts = 10): void {
   const server = serve({ fetch: app.fetch, port })
+  if (devProxy) server.on('upgrade', devProxy.handleUpgrade)
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE' && maxAttempts > 1) {
       console.warn(`Port ${port} is in use, trying ${port + 1}...`)
