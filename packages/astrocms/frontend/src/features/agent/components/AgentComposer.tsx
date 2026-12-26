@@ -2,6 +2,7 @@ import React, { useCallback } from 'react'
 import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
 import { TbArrowUp, TbPlayerStopFilled } from 'react-icons/tb'
 import { AttachButton } from './AttachButton.js'
+import { PermissionModeButton } from './PermissionModeButton.js'
 import { ThreadAttachment } from './ThreadAttachment.js'
 
 export function AgentComposer() {
@@ -34,14 +35,12 @@ export function AgentComposer() {
         />
         <div className="flex items-center gap-1 px-2 pb-2">
           <AttachButton />
-          <span className="min-w-0 flex-1 truncate text-xs text-text-faint">
-            Enter to send, Shift + Enter for a new line
-          </span>
+          <PermissionModeButton />
           {isRunning ? (
             <button
               type="button"
               onClick={handleStop}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-danger-soft px-3 text-xs font-medium text-danger-text cursor-pointer transition-colors hover:bg-danger hover:text-white"
+              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md bg-danger-soft px-3 text-xs font-medium text-danger-text cursor-pointer transition-colors hover:bg-danger hover:text-white"
               aria-label="Stop generation"
             >
               <TbPlayerStopFilled size={14} />
@@ -49,7 +48,8 @@ export function AgentComposer() {
             </button>
           ) : (
             <ComposerPrimitive.Send
-              className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:cursor-pointer disabled:opacity-40"
+              title="Enter to send, Shift + Enter for a new line"
+              className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:cursor-pointer disabled:opacity-40"
               aria-label="Send"
             >
               <TbArrowUp size={16} />

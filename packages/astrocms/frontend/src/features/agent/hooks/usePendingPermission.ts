@@ -4,7 +4,12 @@ import type { PendingPermission } from '../../../api.js'
 export function usePendingPermission(active: boolean) {
   const [permission, setPermission] = useState<PendingPermission | null>(null)
 
-  const clear = useCallback(() => setPermission(null), [])
+  // The next request may arrive before the answered one is cleared
+  const clear = useCallback(
+    (id: string) =>
+      setPermission((current) => (current?.id === id ? null : current)),
+    []
+  )
 
   useEffect(() => {
     if (!active) {

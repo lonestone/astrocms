@@ -347,6 +347,17 @@ export async function fetchConversations(
   return res.json()
 }
 
+export async function deleteConversation(id: string): Promise<void> {
+  const res = await authFetch(
+    `/claude/conversations/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  )
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error ?? 'Delete failed')
+  }
+}
+
 export async function fetchConversationMessages(
   id: string
 ): Promise<any[]> {

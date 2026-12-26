@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { streamText, convertToModelMessages, type UIMessage } from 'ai'
 import { claudeCode } from 'ai-sdk-provider-claude-code'
-import type { CanUseTool } from 'ai-sdk-provider-claude-code'
 import {
+  deleteSession,
   listSessions,
   getSessionMessages,
   query,
@@ -11,94 +11,17 @@ import {
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { ROOT_DIR } from '../root.js'
-import { loadConfig } from '../config.js'
 import { attachmentsDir, inlineAttachments } from '../attachments.js'
+import {
+  cancelPendingPermissions,
+  permissionSettings,
+  respondToPermission,
+  subscribeToPermissions,
+  type PendingPermission,
+} from '../permissions.js'
+import { parsePermissionMode } from '../../shared/permissionModes.js'
 
 export const claudeRoutes = new Hono()
-
-// Tools that are auto-allowed (no permission prompt).
-// Bash commands use the Claude Code rule syntax: "Bash(ls:*)" allows any `ls ...`.
-const allowedTools = [
-  'Read',
-  'Edit',
-  'Write',
-  'Grep',
-  'Glob',
-  'Agent',
-  'TodoWrite',
-  'NotebookEdit',
-  'Bash(ls:*)',
-  'Bash(find:*)',
-  'Bash(git:*)',
-  'Bash(mkdir:*)',
-  'Bash(cd * && git commit*)',
-  'Bash(cd * && git push*)',
-]
-
-// PR-based edits: the agent must never push. Pushing is a deliberate user
-// action in the review UI that opens (or reuses) a pull request, so it is
-// dropped here entirely — which also removes any path to pushing the base
-// branch. The agent can still inspect, stage and commit on the working branch.
-const prModeAllowedTools = [
-  'Read',
-  'Edit',
-  'Write',
-  'Grep',
-  'Glob',
-  'Agent',
-  'TodoWrite',
-  'NotebookEdit',
-  'Bash(ls:*)',
-  'Bash(find:*)',
-  'Bash(mkdir:*)',
-  'Bash(git status:*)',
-  'Bash(git diff:*)',
-  'Bash(git add:*)',
-  'Bash(git commit:*)',
-  'Bash(git log:*)',
-]
-
-async function effectiveAllowedTools(): Promise<string[]> {
-  const config = await loadConfig()
-  return (config.git?.prBasedEdits ?? false) ? prModeAllowedTools : allowedTools
-}
-
-// --- Permission request handling ---
-
-interface PendingPermission {
-  id: string
-  toolName: string
-  input: Record<string, unknown>
-  title?: string
-  decisionReason?: string
-  resolve: (
-    result: { behavior: 'allow' } | { behavior: 'deny'; message: string }
-  ) => void
-}
-
-let pendingPermission: PendingPermission | null = null
-let permissionIdCounter = 0
-// SSE listeners waiting for permission events
-const permissionListeners = new Set<(perm: PendingPermission) => void>()
-
-const canUseTool: CanUseTool = async (toolName, input, options) => {
-  const id = String(++permissionIdCounter)
-  return new Promise((resolve) => {
-    const perm: PendingPermission = {
-      id,
-      toolName,
-      input,
-      title: options.title,
-      decisionReason: options.decisionReason,
-      resolve,
-    }
-    pendingPermission = perm
-    // Notify all SSE listeners
-    for (const listener of permissionListeners) {
-      listener(perm)
-    }
-  })
-}
 
 // Auth status cache
 let statusCache: {
@@ -237,17 +160,17 @@ claudeRoutes.post('/chat', async (c) => {
   const body = (await c.req.json()) as {
     messages: UIMessage[]
     sessionId?: string
+    permissionMode?: string
   }
   const { messages } = body
   const sessionId = c.req.query('sessionId') || body.sessionId
 
   // Clear any stale pending permission from a previous request
-  pendingPermission = null
+  cancelPendingPermissions()
 
   const result = streamText({
     model: claudeCode('sonnet', {
-      allowedTools: await effectiveAllowedTools(),
-      canUseTool,
+      ...(await permissionSettings(parsePermissionMode(body.permissionMode))),
       cwd: ROOT_DIR,
       additionalDirectories: [await attachmentsDir()],
       ...(sessionId ? { resume: sessionId } : {}),
@@ -274,15 +197,12 @@ claudeRoutes.get('/permissions/events', (c) => {
         controller.enqueue(encoder.encode(`data: ${data}\n\n`))
       }
 
-      // Send current pending permission if any
-      if (pendingPermission) send(pendingPermission)
-
-      // Listen for future permission requests
-      permissionListeners.add(send)
+      // Sends the current request if any, then every following one
+      const unsubscribe = subscribeToPermissions(send)
 
       // Cleanup when client disconnects
       c.req.raw.signal.addEventListener('abort', () => {
-        permissionListeners.delete(send)
+        unsubscribe()
         controller.close()
       })
     },
@@ -306,27 +226,12 @@ claudeRoutes.post('/permissions/:id/respond', async (c) => {
     updatedInput?: Record<string, unknown>
   }
 
-  if (!pendingPermission || pendingPermission.id !== id) {
-    return c.json({ error: 'No matching pending permission' }, 404)
-  }
-
-  const perm = pendingPermission
-  pendingPermission = null
-
-  if (behavior === 'allow') {
-    perm.resolve({
-      behavior: 'allow',
-      updatedInput:
-        updatedInput && typeof updatedInput === 'object'
-          ? updatedInput
-          : perm.input,
-    })
-  } else {
-    perm.resolve({
-      behavior: 'deny',
-      message: message || 'User denied permission',
-    })
-  }
+  const found = respondToPermission(id, {
+    allow: behavior === 'allow',
+    message,
+    updatedInput,
+  })
+  if (!found) return c.json({ error: 'No matching pending permission' }, 404)
 
   return c.json({ ok: true })
 })
@@ -369,6 +274,17 @@ claudeRoutes.get('/conversations', async (c) => {
     )
   } catch {
     return c.json([])
+  }
+})
+
+// Permanently delete a conversation and its transcript
+claudeRoutes.delete('/conversations/:id', async (c) => {
+  try {
+    await deleteSession(c.req.param('id'), { dir: ROOT_DIR })
+    return c.json({ ok: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Delete failed'
+    return c.json({ error: message }, 500)
   }
 })
 

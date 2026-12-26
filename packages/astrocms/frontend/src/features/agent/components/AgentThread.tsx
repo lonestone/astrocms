@@ -5,8 +5,7 @@ import { UserMessage } from './UserMessage.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { RecentConversations } from './RecentConversations.js'
 import { LoadedMessages } from './LoadedMessages.js'
-import { PermissionRequest } from './PermissionRequest.js'
-import { AskUserQuestionRequest } from './AskUserQuestionRequest.js'
+import { PendingRequest } from './PendingRequest.js'
 import { useAutoScroll } from '../hooks/useAutoScroll.js'
 import { usePendingPermission } from '../hooks/usePendingPermission.js'
 import { useInvalidateFilesOnIdle } from '../hooks/useInvalidateFilesOnIdle.js'
@@ -16,12 +15,14 @@ interface Props {
   loadedMessages: any[] | null
   conversations: Conversation[]
   onSelectConversation: (id: string) => void
+  onDeleteConversation: (id: string) => Promise<void>
 }
 
 export function AgentThread({
   loadedMessages,
   conversations,
   onSelectConversation,
+  onDeleteConversation,
 }: Props) {
   const {
     ref: scrollRef,
@@ -56,6 +57,7 @@ export function AgentThread({
             <RecentConversations
               conversations={conversations}
               onSelect={onSelectConversation}
+              onDelete={onDeleteConversation}
             />
           </ThreadPrimitive.Empty>
         )}
@@ -65,18 +67,13 @@ export function AgentThread({
             AssistantMessage,
           }}
         />
-        {permission &&
-          (permission.toolName === 'AskUserQuestion' ? (
-            <AskUserQuestionRequest
-              permission={permission}
-              onResolved={clearPermission}
-            />
-          ) : (
-            <PermissionRequest
-              permission={permission}
-              onResolved={clearPermission}
-            />
-          ))}
+        {permission && (
+          <PendingRequest
+            key={permission.id}
+            permission={permission}
+            onResolved={() => clearPermission(permission.id)}
+          />
+        )}
         <div className="h-2" />
       </div>
       <AgentComposer />

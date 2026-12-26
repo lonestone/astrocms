@@ -22,6 +22,7 @@ export function AgentPanel({ open }: Props) {
     conversations,
     startNewConversation,
     selectConversation,
+    deleteConversation,
   } = useAgentRuntime()
 
   const { width, handleMouseDown } = useResizablePanel({
@@ -71,6 +72,7 @@ export function AgentPanel({ open }: Props) {
             loadedMessages={loadedMessages}
             conversations={conversations}
             onSelectConversation={selectConversation}
+            onDeleteConversation={deleteConversation}
           />
         )}
       </aside>
