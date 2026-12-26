@@ -16,6 +16,7 @@ import { componentsRoutes } from './routes/components.js'
 import { configRoutes } from './routes/config.js'
 import { collectionsRoutes } from './routes/collections.js'
 import { authRoutes } from './routes/auth.js'
+import { purgeOldAttachments } from './attachments.js'
 import { authMiddleware } from './auth.js'
 import { createDevProxy } from './dev-proxy.js'
 
@@ -133,3 +134,7 @@ function tryListen(port: number, maxAttempts = 10): void {
 }
 
 tryListen(requestedPort)
+
+purgeOldAttachments().catch((error) => {
+  console.warn('Could not clean up old attachments:', error)
+})

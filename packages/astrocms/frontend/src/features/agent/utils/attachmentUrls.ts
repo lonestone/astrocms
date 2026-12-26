@@ -1,5 +1,5 @@
 import {
-  ATTACHMENTS_DIR_NAME,
+  ATTACHMENTS_DIR,
   ATTACHMENTS_URL,
   imageTypeOf,
   type AttachmentRef,
@@ -12,7 +12,7 @@ import {
 } from '../../common/utils/mediaRoots.js'
 
 const UPLOADED = new RegExp(
-  `[/\\\\]${ATTACHMENTS_DIR_NAME}[/\\\\]([0-9a-f-]{36})[/\\\\]([^/\\\\]+)$`
+  `[/\\\\]\\${ATTACHMENTS_DIR.join('[/\\\\]')}[/\\\\]([0-9a-f-]{36})[/\\\\]([^/\\\\]+)$`
 )
 
 /** URL identifying a media library file attached to a message. */

@@ -1,10 +1,20 @@
 import { randomUUID } from 'crypto'
-import { mkdir, realpath, writeFile } from 'fs/promises'
-import { tmpdir } from 'os'
+import { constants } from 'fs'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rm,
+  writeFile,
+} from 'fs/promises'
+import { homedir } from 'os'
 import { join, relative, resolve, sep } from 'path'
 import type { UIMessage } from 'ai'
 import {
-  ATTACHMENTS_DIR_NAME,
+  ATTACHMENTS_DIR,
   ATTACHMENTS_URL,
   formatAttachments,
   type AttachmentRef,
@@ -14,14 +24,47 @@ import { resolveRootDir } from './roots.js'
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+
+/** Create a directory only its owner can access, or check an existing one. */
+async function ensurePrivateDir(dir: string): Promise<void> {
+  await mkdir(dir, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error
+  })
+  const stats = await lstat(dir)
+  const uid = process.getuid?.()
+  if (!stats.isDirectory() || (uid !== undefined && stats.uid !== uid)) {
+    throw new Error(`${dir} must be a directory owned by the current user`)
+  }
+  if (uid !== undefined && stats.mode & 0o077) await chmod(dir, 0o700)
+}
+
 /**
  * Directory holding the files uploaded to the agent. It sits outside the
- * project so attachments never show up in git or in the content tree.
+ * project so attachments never show up in git or in the content tree, and in
+ * the user's home rather than the shared temporary directory so that other
+ * users of the machine cannot read or replace them.
  */
 export async function attachmentsDir(): Promise<string> {
-  const dir = join(await realpath(tmpdir()), ATTACHMENTS_DIR_NAME)
-  await mkdir(dir, { recursive: true, mode: 0o700 })
+  let dir = await realpath(homedir())
+  for (const name of ATTACHMENTS_DIR) {
+    dir = join(dir, name)
+    await ensurePrivateDir(dir)
+  }
   return dir
+}
+
+/** Delete the uploads that are older than 30 days. */
+export async function purgeOldAttachments(): Promise<void> {
+  const dir = await attachmentsDir()
+  for (const id of await readdir(dir)) {
+    if (!UUID.test(id)) continue
+    const path = join(dir, id)
+    const { mtimeMs } = await lstat(path)
+    if (Date.now() - mtimeMs > MAX_AGE_MS) {
+      await rm(path, { recursive: true, force: true })
+    }
+  }
 }
 
 function isValidName(name: string): boolean {
@@ -42,9 +85,36 @@ export async function saveAttachment(file: File): Promise<string | null> {
   const id = randomUUID()
   const path = await uploadedAttachmentPath(id, file.name)
   if (!path) return null
-  await mkdir(join(path, '..'))
-  await writeFile(path, Buffer.from(await file.arrayBuffer()))
+  await mkdir(join(path, '..'), { mode: 0o700 })
+  await writeFile(path, Buffer.from(await file.arrayBuffer()), {
+    flag: 'wx',
+    mode: 0o600,
+  })
   return `${ATTACHMENTS_URL}/${id}/${encodeURIComponent(file.name)}`
+}
+
+/** Content of an uploaded attachment. Symbolic links are refused. */
+export async function readAttachment(
+  id: string,
+  name: string
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const path = await uploadedAttachmentPath(id, name)
+  if (!path) return null
+  try {
+    if ((await realpath(path)) !== path) return null
+    // O_NOFOLLOW does not exist on Windows
+    const handle = await open(
+      path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
+    )
+    try {
+      return new Uint8Array(await handle.readFile())
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return null
+  }
 }
 
 /**

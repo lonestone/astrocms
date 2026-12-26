@@ -1,4 +1,16 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { UIMessage } from 'ai'
@@ -29,14 +41,14 @@ describe('attachment routes and messages', () => {
   beforeEach(async () => {
     dir = await realpath(await mkdtemp(join(tmpdir(), 'astrocms-att-')))
     const root = join(dir, 'site')
-    await mkdir(join(dir, 'tmp'))
+    await mkdir(join(dir, 'home'))
     await mkdir(join(root, 'src/content'), { recursive: true })
     await writeFile(
       join(root, 'astrocms.json'),
       JSON.stringify({ contentDir: 'src/content' })
     )
     vi.stubEnv('ASTROCMS_ROOT', root)
-    vi.stubEnv('TMPDIR', join(dir, 'tmp'))
+    vi.stubEnv('HOME', join(dir, 'home'))
     vi.resetModules()
   })
 
@@ -104,5 +116,56 @@ describe('attachment routes and messages', () => {
     expect(served.headers.get('content-type')).toBe('image/svg+xml')
     expect(served.headers.get('content-security-policy')).toContain('sandbox')
     expect((await get(page)).status).toBe(404)
+  })
+  it('keeps uploads private to the user', async () => {
+    const store = join(dir, 'home/.astrocms/attachments')
+    await mkdir(store, { recursive: true })
+    await chmod(store, 0o777)
+    await upload('a.png', 'data')
+    const [id] = await readdir(store)
+    const mode = async (path: string) => (await stat(path)).mode & 0o777
+    expect(await mode(store)).toBe(0o700)
+    expect(await mode(join(store, id))).toBe(0o700)
+    expect(await mode(join(store, id, 'a.png'))).toBe(0o600)
+  })
+
+  it('refuses symbolic links', async () => {
+    const { attachmentsRoutes } = await upload('a.png', 'data')
+    const store = join(dir, 'home/.astrocms/attachments')
+    const [id] = await readdir(store)
+    await writeFile(join(dir, 'secret'), 'secret')
+    await symlink(join(dir, 'secret'), join(store, id, 'b.png'))
+    expect((await attachmentsRoutes.request(`/${id}/a.png`)).status).toBe(200)
+    expect((await attachmentsRoutes.request(`/${id}/b.png`)).status).toBe(404)
+
+    await rm(store, { recursive: true })
+    await symlink(join(dir, 'site'), store)
+    const { attachmentsDir } = await import('../backend/attachments.js')
+    await expect(attachmentsDir()).rejects.toThrow('must be a directory')
+  })
+
+  it('purges old uploads only', async () => {
+    await upload('old.png', 'data')
+    const store = join(dir, 'home/.astrocms/attachments')
+    const [old] = await readdir(store)
+    await utimes(join(store, old), 0, 0)
+    await upload('new.png', 'data')
+    const { purgeOldAttachments } = await import('../backend/attachments.js')
+    await purgeOldAttachments()
+    const left = await readdir(store)
+    expect(left).toHaveLength(1)
+    expect(left).not.toContain(old)
+  })
+
+  it('finds the preview of an upload from its path', async () => {
+    const { res } = await upload('é 1.png', 'data')
+    const { url } = await res.json()
+    const parts = await inline(url, 'é 1.png')
+    const [ref] = extractAttachments((parts[1] as any).text).attachments
+    const { attachmentPreviewUrl } = await import(
+      '../frontend/src/features/agent/utils/attachmentUrls.js'
+    )
+    const dirs = { contentDir: 'src/content', assetsDir: null }
+    expect(attachmentPreviewUrl(ref, dirs)).toBe(url)
   })
 })

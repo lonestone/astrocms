@@ -7,8 +7,8 @@ export interface AttachmentRef {
   path: string
 }
 
-/** Name of the temporary directory that holds files uploaded to the agent. */
-export const ATTACHMENTS_DIR_NAME = 'astrocms-attachments'
+/** Directory holding files uploaded to the agent, inside the user's home. */
+export const ATTACHMENTS_DIR = ['.astrocms', 'attachments'] as const
 
 /** URL prefix under which uploaded attachments are served. */
 export const ATTACHMENTS_URL = '/astrocms/api/claude/attachments'
