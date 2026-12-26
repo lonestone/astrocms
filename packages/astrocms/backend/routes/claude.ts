@@ -12,6 +12,7 @@ import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { ROOT_DIR } from '../root.js'
 import { loadConfig } from '../config.js'
+import { attachmentsDir, inlineAttachments } from '../attachments.js'
 
 export const claudeRoutes = new Hono()
 
@@ -248,9 +249,10 @@ claudeRoutes.post('/chat', async (c) => {
       allowedTools: await effectiveAllowedTools(),
       canUseTool,
       cwd: ROOT_DIR,
+      additionalDirectories: [await attachmentsDir()],
       ...(sessionId ? { resume: sessionId } : {}),
     }),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(await inlineAttachments(messages)),
   })
 
   return result.toUIMessageStreamResponse()

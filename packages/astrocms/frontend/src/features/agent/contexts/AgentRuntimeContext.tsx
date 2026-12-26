@@ -20,6 +20,7 @@ import {
   type ClaudeStatus,
   type Conversation,
 } from '../../../api.js'
+import { attachmentAdapter } from '../utils/attachmentAdapter.js'
 
 const SESSION_STORAGE_KEY = 'cms-agent-session-id'
 
@@ -115,7 +116,10 @@ export function AgentRuntimeProvider({ children, onRequestOpen }: Props) {
     [sessionId]
   )
 
-  const runtime = useChatRuntime({ transport })
+  const runtime = useChatRuntime({
+    transport,
+    adapters: { attachments: attachmentAdapter },
+  })
 
   const resetSession = useCallback(() => {
     setSessionId(null)

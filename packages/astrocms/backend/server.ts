@@ -10,6 +10,7 @@ import { treeRoutes } from './routes/tree.js'
 import { fileRoutes } from './routes/file.js'
 import { gitRoutes } from './routes/git.js'
 import { claudeRoutes } from './routes/claude.js'
+import { attachmentsRoutes } from './routes/attachments.js'
 import { uploadRoutes } from './routes/upload.js'
 import { componentsRoutes } from './routes/components.js'
 import { configRoutes } from './routes/config.js'
@@ -47,6 +48,7 @@ cms.route('/api/auth', authRoutes)
 cms.route('/api/tree', treeRoutes)
 cms.route('/api/file', fileRoutes)
 cms.route('/api/git', gitRoutes)
+cms.route('/api/claude/attachments', attachmentsRoutes)
 cms.route('/api/claude', claudeRoutes)
 cms.route('/api/upload', uploadRoutes)
 cms.route('/api/components', componentsRoutes)

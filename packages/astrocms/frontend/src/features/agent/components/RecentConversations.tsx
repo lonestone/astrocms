@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { TbHistory } from 'react-icons/tb'
+import { extractAttachments } from '../../../../../shared/attachments.js'
 import type { Conversation } from '../../../api.js'
 import { stripRolePrefix } from './messages/utils.js'
 
@@ -32,7 +33,10 @@ export function RecentConversations({ conversations, onSelect }: Props) {
         Recent conversations
       </div>
       {visible.map((conv) => {
-        const label = stripRolePrefix(conv.customTitle || conv.summary)
+        const label =
+          stripRolePrefix(
+            extractAttachments(conv.customTitle || conv.summary).text
+          ).trim() || 'Attached files'
         return (
           <button
             key={conv.id}

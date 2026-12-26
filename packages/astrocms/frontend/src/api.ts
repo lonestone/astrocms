@@ -354,6 +354,19 @@ export async function fetchConversationMessages(
   return res.json()
 }
 
+/** Upload a file for the agent. Returns the URL that identifies it. */
+export async function uploadAttachment(file: File): Promise<string> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await authFetch(`/claude/attachments`, {
+    method: 'POST',
+    body: formData,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.url) throw new Error(data.error ?? 'Upload failed')
+  return data.url
+}
+
 // Claude permissions
 
 export interface PendingPermission {

@@ -31,7 +31,7 @@ Asking the built-in Claude Code agent for a new post, with every tool call visib
 - **Astro component discovery** for inserting your own components into MDX with prop and slot editing
 - **Media picker** to browse and upload images next to your content or in your assets directory
 - **Git integration** with status, diff, stage, commit, and push without leaving the browser
-- **Claude Code agent** (optional) for AI-assisted writing and editing
+- **Claude Code agent** (optional) for AI-assisted writing and editing, with file attachments from your computer or media library
 - **Password protection** for deployed instances
 
 ## Requirements

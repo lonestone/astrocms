@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useRef,
 } from 'react'
-import { TbCornerLeftUp, TbDots, TbFolder, TbPhoto, TbUpload } from 'react-icons/tb'
+import { TbCheck, TbCornerLeftUp, TbDots, TbFolder, TbPhoto, TbUpload } from 'react-icons/tb'
 import { useFiles, type FileActionKind } from '../contexts/FilesContext.js'
 import { useAssetsTree } from '../hooks/useAssetsTree.js'
 import { uploadMedia, type MediaRoot, type TreeNode } from '../../../api.js'
@@ -28,15 +28,36 @@ import { parentOf, relativePath } from '../../common/utils/paths.js'
 // Context for opening the media modal from anywhere
 // ---------------------------------------------------------------------------
 
-interface MediaModalRequest {
+/** A media file picked in one of the browsable roots. */
+export interface MediaFile {
+  root: MediaRoot
+  /** Path relative to the root */
+  path: string
+  name: string
+}
+
+interface MediaModalBaseRequest {
   /**
    * Path of the file being edited, relative to the content dir. The picker
-   * opens in its folder and selected paths are computed relative to it.
+   * opens in its folder and selected paths are computed relative to it. Empty
+   * when no file is open.
    */
   filePath: string
+}
+
+interface MediaModalSingleRequest extends MediaModalBaseRequest {
   /** Callback with the relative path to the selected media */
   onSelect: (relativePath: string) => void
+  onSelectMany?: undefined
 }
+
+interface MediaModalMultipleRequest extends MediaModalBaseRequest {
+  /** Enables multiple selection, confirmed from the footer */
+  onSelectMany: (files: MediaFile[]) => void
+  onSelect?: undefined
+}
+
+type MediaModalRequest = MediaModalSingleRequest | MediaModalMultipleRequest
 
 interface MediaModalContextValue {
   openMediaModal: (request: MediaModalRequest) => void
@@ -69,7 +90,15 @@ export function MediaModalProvider({ children }: ProviderProps) {
 
   const handleSelect = useCallback(
     (relativePath: string) => {
-      request?.onSelect(relativePath)
+      request?.onSelect?.(relativePath)
+      setRequest(null)
+    },
+    [request]
+  )
+
+  const handleSelectMany = useCallback(
+    (files: MediaFile[]) => {
+      request?.onSelectMany?.(files)
       setRequest(null)
     },
     [request]
@@ -81,7 +110,9 @@ export function MediaModalProvider({ children }: ProviderProps) {
       {request && (
         <MediaModalOverlay
           filePath={request.filePath}
+          multiple={!!request.onSelectMany}
           onSelect={handleSelect}
+          onSelectMany={handleSelectMany}
           onClose={handleClose}
         />
       )}
@@ -95,13 +126,19 @@ export function MediaModalProvider({ children }: ProviderProps) {
 
 const IMAGE_EXTS = /\.(jpg|jpeg|png|gif|svg|webp|avif|ico)$/i
 
+function isSameFile(a: MediaFile, b: MediaFile): boolean {
+  return a.root === b.root && a.path === b.path
+}
+
 // ---------------------------------------------------------------------------
 // Modal overlay
 // ---------------------------------------------------------------------------
 
 interface MediaModalOverlayProps {
   filePath: string
+  multiple: boolean
   onSelect: (relativePath: string) => void
+  onSelectMany: (files: MediaFile[]) => void
   onClose: () => void
 }
 
@@ -115,7 +152,9 @@ type TabKey = 'current' | 'content' | 'assets'
 
 function MediaModalOverlay({
   filePath,
+  multiple,
   onSelect,
+  onSelectMany,
   onClose,
 }: MediaModalOverlayProps) {
   const fileDir = parentOf(filePath)
@@ -123,6 +162,8 @@ function MediaModalOverlay({
     root: 'content',
     dir: fileDir,
   })
+  // Kept across folders and tabs, in selection order
+  const [selection, setSelection] = useState<MediaFile[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { tree: contentTree, invalidateTree, openMenu } = useFiles()
   const config = usePublicConfig()
@@ -164,17 +205,27 @@ function MediaModalOverlay({
 
   const tabs = useMemo<TabItem<TabKey>[]>(() => {
     const items: TabItem<TabKey>[] = [
-      { key: 'current', label: 'Current folder', title: fileDir || '/' },
       { key: 'content', label: 'Content', title: dirs.contentDir },
     ]
+    if (filePath) {
+      items.unshift({
+        key: 'current',
+        label: 'Current folder',
+        title: fileDir || '/',
+      })
+    }
     if (assetsEnabled) {
       items.push({ key: 'assets', label: 'Assets', title: dirs.assetsDir! })
     }
     return items
-  }, [fileDir, dirs, assetsEnabled])
+  }, [filePath, fileDir, dirs, assetsEnabled])
 
   const activeTab: TabKey =
-    root === 'assets' ? 'assets' : currentDir === fileDir ? 'current' : 'content'
+    root === 'assets'
+      ? 'assets'
+      : filePath && currentDir === fileDir
+        ? 'current'
+        : 'content'
 
   const handleTab = useCallback(
     (key: TabKey) => {
@@ -187,20 +238,43 @@ function MediaModalOverlay({
 
   const handleUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0]
-      if (!file) return
-      const result = await uploadMedia(file, currentDir, root)
-      if (!result.ok) {
-        window.alert(result.error ?? 'Upload failed')
+      const files = Array.from(e.target.files ?? [])
+      if (files.length === 0) return
+      const uploaded: MediaFile[] = []
+      const errors: string[] = []
+      for (const file of files) {
+        try {
+          const result = await uploadMedia(file, currentDir, root)
+          if (!result.ok) throw new Error(result.error ?? 'Upload failed')
+          uploaded.push({ root, path: result.path, name: result.name })
+        } catch (error) {
+          errors.push(`${file.name}: ${(error as Error).message}`)
+        }
       }
       invalidateTree()
       if (fileInputRef.current) fileInputRef.current.value = ''
+      if (multiple) {
+        setSelection((prev) => [
+          ...prev.filter((s) => !uploaded.some((u) => isSameFile(s, u))),
+          ...uploaded,
+        ])
+      }
+      if (errors.length > 0) window.alert(errors.join('\n'))
     },
-    [root, currentDir, invalidateTree]
+    [root, currentDir, multiple, invalidateTree]
   )
 
   const handleSelectEntry = useCallback(
     (entry: TreeNode) => {
+      if (multiple) {
+        const file: MediaFile = { root, path: entry.path, name: entry.name }
+        setSelection((prev) =>
+          prev.some((s) => isSameFile(s, file))
+            ? prev.filter((s) => !isSameFile(s, file))
+            : [...prev, file]
+        )
+        return
+      }
       onSelect(
         relativePath(
           projectPath(dirs, 'content', filePath),
@@ -208,7 +282,7 @@ function MediaModalOverlay({
         )
       )
     },
-    [dirs, root, filePath, onSelect]
+    [dirs, root, filePath, multiple, onSelect]
   )
 
   function openEntryMenu(entry: TreeNode, x: number, y: number) {
@@ -246,10 +320,32 @@ function MediaModalOverlay({
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple
             onChange={handleUpload}
             className="hidden"
           />
         </>
+      }
+      footer={
+        multiple && (
+          <>
+            <span className="mr-auto text-xs text-text-muted">
+              {selection.length === 0
+                ? 'Select one or more images'
+                : `${selection.length} selected`}
+            </span>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={selection.length === 0}
+              onClick={() => onSelectMany(selection)}
+            >
+              Attach
+            </Button>
+          </>
+        )
       }
     >
       <TabBar tabs={tabs} active={activeTab} onSelect={handleTab} />
@@ -292,55 +388,73 @@ function MediaModalOverlay({
 
         {mediaFiles.length > 0 ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2">
-            {mediaFiles.map((entry) => (
-              <div
-                key={entry.path}
-                role="button"
-                tabIndex={0}
-                aria-label={`Select ${entry.name}`}
-                onClick={() => handleSelectEntry(entry)}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  openEntryMenu(entry, e.clientX, e.clientY)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+            {mediaFiles.map((entry) => {
+              const selected = selection.some(
+                (s) => s.root === root && s.path === entry.path
+              )
+              return (
+                <div
+                  key={entry.path}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Select ${entry.name}`}
+                  onClick={() => handleSelectEntry(entry)}
+                  aria-pressed={multiple ? selected : undefined}
+                  onContextMenu={(e) => {
                     e.preventDefault()
-                    handleSelectEntry(entry)
-                  }
-                }}
-                className="group relative flex cursor-pointer flex-col gap-1.5 rounded-panel border border-border bg-surface-raised p-1.5 transition-colors hover:border-accent hover:bg-accent-soft"
-              >
-                <IconButton
-                  label="Actions"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    const rect = (
-                      e.currentTarget as HTMLElement
-                    ).getBoundingClientRect()
-                    openEntryMenu(entry, rect.right, rect.bottom)
+                    if (multiple) return
+                    openEntryMenu(entry, e.clientX, e.clientY)
                   }}
-                  className="absolute top-2 right-2 z-10 bg-surface-raised/90 opacity-0 shadow-popover group-hover:opacity-100 focus-visible:opacity-100"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      handleSelectEntry(entry)
+                    }
+                  }}
+                  className={`group relative flex cursor-pointer flex-col gap-1.5 rounded-panel border p-1.5 transition-colors hover:border-accent hover:bg-accent-soft ${
+                    selected
+                      ? 'border-accent bg-accent-soft'
+                      : 'border-border bg-surface-raised'
+                  }`}
                 >
-                  <TbDots size={15} />
-                </IconButton>
-                <div className="flex h-20 items-center justify-center overflow-hidden rounded-md bg-surface-inset">
-                  <img
-                    src={previewUrl(entry)}
-                    alt={entry.name}
-                    loading="lazy"
-                    className="max-h-full max-w-full object-contain"
-                  />
+                  {selected && (
+                    <span className="absolute top-2 right-2 z-10 flex h-5 w-5 items-center justify-center rounded-md bg-accent text-accent-fg">
+                      <TbCheck size={14} />
+                    </span>
+                  )}
+                  {!multiple && (
+                    <IconButton
+                      label="Actions"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        const rect = (
+                          e.currentTarget as HTMLElement
+                        ).getBoundingClientRect()
+                        openEntryMenu(entry, rect.right, rect.bottom)
+                      }}
+                      className="absolute top-2 right-2 z-10 bg-surface-raised/90 opacity-0 shadow-popover group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <TbDots size={15} />
+                    </IconButton>
+                  )}
+                  <div className="flex h-20 items-center justify-center overflow-hidden rounded-md bg-surface-inset">
+                    <img
+                      src={previewUrl(entry)}
+                      alt={entry.name}
+                      loading="lazy"
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                  <span
+                    className="w-full truncate px-0.5 text-center text-xs text-text-secondary"
+                    title={entry.name}
+                  >
+                    {entry.name}
+                  </span>
                 </div>
-                <span
-                  className="w-full truncate px-0.5 text-center text-xs text-text-secondary"
-                  title={entry.name}
-                >
-                  {entry.name}
-                </span>
-              </div>
-            ))}
+              )
+            })}
           </div>
         ) : directories.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-text-muted">

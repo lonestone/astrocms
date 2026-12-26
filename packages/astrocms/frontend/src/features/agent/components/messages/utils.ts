@@ -33,3 +33,19 @@ function stripLineNumbers(text: string): string {
   if (matches < lines.length * 0.5) return text
   return lines.map((l) => l.replace(/^\s*\d+→/, '')).join('\n')
 }
+
+/** Strip Claude Code internal noise */
+export function cleanText(text: string | undefined): string {
+  if (!text) return ''
+  let cleaned = text.replace(
+    /<(?:task-notification|system-reminder|local-command-[^>]*|usage)>[\s\S]*?<\/(?:task-notification|system-reminder|local-command-[^>]*|usage)>/g,
+    ''
+  )
+  cleaned = cleaned.replace(/^agentId:.*$/gm, '')
+  cleaned = cleaned
+    .split('\n')
+    .filter((line) => !line.includes('/private/tmp/claude-'))
+    .join('\n')
+  cleaned = stripRolePrefix(cleaned)
+  return cleaned.trim()
+}

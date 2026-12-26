@@ -7,7 +7,8 @@ import {
 } from './messages/index.js'
 import { TbRobot } from 'react-icons/tb'
 import { Arrow } from './messages/Arrow.js'
-import { stripRolePrefix } from './messages/utils.js'
+import { cleanText } from './messages/utils.js'
+import { SavedUserMessage } from './SavedUserMessage.js'
 
 interface Props {
   messages: any[]
@@ -64,14 +65,10 @@ function MessageItem({
 
   // Simple string content (user prompt)
   if (typeof content === 'string') {
+    if (msg.type === 'user') return <SavedUserMessage text={content} />
     const cleaned = cleanText(content)
     if (!cleaned) return null
-    return (
-      <TextBlock
-        text={cleaned}
-        variant={msg.type === 'user' ? 'user' : 'assistant'}
-      />
-    )
+    return <TextBlock text={cleaned} variant="assistant" />
   }
 
   if (!Array.isArray(content)) return null
@@ -103,14 +100,10 @@ function ContentBlock({
   subagentMessages: Map<string, any[]>
 }) {
   if (block.type === 'text') {
+    if (role === 'user') return <SavedUserMessage text={block.text} />
     const cleaned = cleanText(block.text)
     if (!cleaned) return null
-    return (
-      <TextBlock
-        text={cleaned}
-        variant={role === 'user' ? 'user' : 'assistant'}
-      />
-    )
+    return <TextBlock text={cleaned} variant="assistant" />
   }
 
   if (block.type === 'thinking') {
@@ -290,20 +283,4 @@ function extractResultText(content: any): string {
     return ''
   }
   return cleanText(text)
-}
-
-/** Strip Claude Code internal noise */
-function cleanText(text: string | undefined): string {
-  if (!text) return ''
-  let cleaned = text.replace(
-    /<(?:task-notification|system-reminder|local-command-[^>]*|usage)>[\s\S]*?<\/(?:task-notification|system-reminder|local-command-[^>]*|usage)>/g,
-    ''
-  )
-  cleaned = cleaned.replace(/^agentId:.*$/gm, '')
-  cleaned = cleaned
-    .split('\n')
-    .filter((line) => !line.includes('/private/tmp/claude-'))
-    .join('\n')
-  cleaned = stripRolePrefix(cleaned)
-  return cleaned.trim()
 }
