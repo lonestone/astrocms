@@ -31,7 +31,7 @@ Asking the built-in Claude Code agent for a new post, with every tool call visib
 - **Astro component discovery** for inserting your own components into MDX with prop and slot editing
 - **Media picker** to browse and upload images next to your content or in your assets directory
 - **Git integration** with status, diff, stage, commit, and push without leaving the browser
-- **Claude Code agent** (optional) for AI-assisted writing and editing
+- **Claude Code agent** (optional) for AI-assisted writing and editing, with file attachments, plan mode and a choice of permission levels
 - **Password protection** for deployed instances
 
 ## Requirements
@@ -151,7 +151,7 @@ The review UI always shows the current branch, how far ahead of / behind the bas
 
 Notes:
 
-- The AI agent can commit but cannot push in this mode; pushing is always a deliberate action from the review UI.
+- The AI agent can commit in this mode, but it never pushes without asking you, even when permissions are bypassed. Pushing is meant to be done from the review UI.
 - The token additionally needs **Pull requests: Read and write** (see [Generating a GitHub PAT](#generating-a-github-pat)).
 - Requires a GitHub repository; other forges are not supported yet.
 

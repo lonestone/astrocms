@@ -7,19 +7,25 @@ import React, {
   useRef,
   useState,
 } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AssistantRuntimeProvider, useAui, useAuiState } from '@assistant-ui/react'
 import {
   useChatRuntime,
   AssistantChatTransport,
 } from '@assistant-ui/react-ai-sdk'
 import {
+  deleteConversation as deleteConversationRequest,
   fetchConversations,
   fetchConversationMessages,
   fetchClaudeStatus,
   type ClaudeStatus,
   type Conversation,
 } from '../../../api.js'
+import {
+  usePermissionMode,
+  type PermissionModeState,
+} from '../hooks/usePermissionMode.js'
+import { attachmentAdapter } from '../utils/attachmentAdapter.js'
 
 const SESSION_STORAGE_KEY = 'cms-agent-session-id'
 
@@ -38,7 +44,7 @@ function writeStoredSessionId(value: string | null) {
   } catch {}
 }
 
-interface AgentRuntimeContextValue {
+interface AgentRuntimeContextValue extends PermissionModeState {
   status: ClaudeStatus | undefined
   statusLoading: boolean
   isAuthenticated: boolean
@@ -48,6 +54,7 @@ interface AgentRuntimeContextValue {
   conversations: Conversation[]
   startNewConversation: () => void
   selectConversation: (id: string) => Promise<void>
+  deleteConversation: (id: string) => Promise<void>
   sendPrompt: (prompt: string) => void
   sendInNewConversation: (prompt: string) => Promise<void>
   requestOpen: () => void
@@ -105,17 +112,25 @@ export function AgentRuntimeProvider({ children, onRequestOpen }: Props) {
     }
   }, [sessionId, isAuthenticated, loadedMessages])
 
+  const { permissionMode, setPermissionMode } = usePermissionMode()
+  const permissionModeRef = useRef(permissionMode)
+  permissionModeRef.current = permissionMode
+
   const transport = useMemo(
     () =>
       new AssistantChatTransport({
         api: sessionId
           ? `/astrocms/api/claude/chat?sessionId=${encodeURIComponent(sessionId)}`
           : '/astrocms/api/claude/chat',
+        body: () => ({ permissionMode: permissionModeRef.current }),
       }),
     [sessionId]
   )
 
-  const runtime = useChatRuntime({ transport })
+  const runtime = useChatRuntime({
+    transport,
+    adapters: { attachments: attachmentAdapter },
+  })
 
   const resetSession = useCallback(() => {
     setSessionId(null)
@@ -130,6 +145,18 @@ export function AgentRuntimeProvider({ children, onRequestOpen }: Props) {
     setLoadedMessages(messages)
   }, [])
 
+  const queryClient = useQueryClient()
+  const deleteConversation = useCallback(
+    async (id: string) => {
+      await deleteConversationRequest(id)
+      queryClient.setQueryData<Conversation[]>(['conversations'], (prev) =>
+        prev?.filter((conversation) => conversation.id !== id)
+      )
+      if (id === sessionId) resetSession()
+    },
+    [queryClient, sessionId, resetSession]
+  )
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AgentRuntimeBridge
@@ -142,6 +169,9 @@ export function AgentRuntimeProvider({ children, onRequestOpen }: Props) {
         conversations={conversations}
         resetSession={resetSession}
         selectConversation={selectConversation}
+        deleteConversation={deleteConversation}
+        permissionMode={permissionMode}
+        setPermissionMode={setPermissionMode}
         onRequestOpen={onRequestOpen}
       >
         {children}
@@ -150,7 +180,7 @@ export function AgentRuntimeProvider({ children, onRequestOpen }: Props) {
   )
 }
 
-interface BridgeProps {
+interface BridgeProps extends PermissionModeState {
   children: React.ReactNode
   status: ClaudeStatus | undefined
   statusLoading: boolean
@@ -161,6 +191,7 @@ interface BridgeProps {
   conversations: Conversation[]
   resetSession: () => void
   selectConversation: (id: string) => Promise<void>
+  deleteConversation: (id: string) => Promise<void>
   onRequestOpen: () => void
 }
 
@@ -175,6 +206,9 @@ function AgentRuntimeBridge({
   conversations,
   resetSession,
   selectConversation,
+  deleteConversation,
+  permissionMode,
+  setPermissionMode,
   onRequestOpen,
 }: BridgeProps) {
   const aui = useAui()
@@ -232,6 +266,9 @@ function AgentRuntimeBridge({
       conversations,
       startNewConversation,
       selectConversation,
+      deleteConversation,
+      permissionMode,
+      setPermissionMode,
       sendPrompt,
       sendInNewConversation,
       requestOpen,
@@ -247,6 +284,9 @@ function AgentRuntimeBridge({
       conversations,
       startNewConversation,
       selectConversation,
+      deleteConversation,
+      permissionMode,
+      setPermissionMode,
       sendPrompt,
       sendInNewConversation,
       requestOpen,

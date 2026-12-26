@@ -347,11 +347,35 @@ export async function fetchConversations(
   return res.json()
 }
 
+export async function deleteConversation(id: string): Promise<void> {
+  const res = await authFetch(
+    `/claude/conversations/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  )
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error ?? 'Delete failed')
+  }
+}
+
 export async function fetchConversationMessages(
   id: string
 ): Promise<any[]> {
   const res = await authFetch(`/claude/conversations/${id}/messages`)
   return res.json()
+}
+
+/** Upload a file for the agent. Returns the URL that identifies it. */
+export async function uploadAttachment(file: File): Promise<string> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await authFetch(`/claude/attachments`, {
+    method: 'POST',
+    body: formData,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.url) throw new Error(data.error ?? 'Upload failed')
+  return data.url
 }
 
 // Claude permissions

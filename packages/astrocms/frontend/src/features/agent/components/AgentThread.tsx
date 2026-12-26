@@ -1,17 +1,11 @@
-import React, { useEffect, useCallback } from 'react'
-import {
-  ThreadPrimitive,
-  ComposerPrimitive,
-  useAuiState,
-  useAui,
-} from '@assistant-ui/react'
-import { TbArrowUp, TbPlayerStopFilled } from 'react-icons/tb'
+import React, { useEffect } from 'react'
+import { ThreadPrimitive, useAuiState } from '@assistant-ui/react'
+import { AgentComposer } from './AgentComposer.js'
 import { UserMessage } from './UserMessage.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { RecentConversations } from './RecentConversations.js'
 import { LoadedMessages } from './LoadedMessages.js'
-import { PermissionRequest } from './PermissionRequest.js'
-import { AskUserQuestionRequest } from './AskUserQuestionRequest.js'
+import { PendingRequest } from './PendingRequest.js'
 import { useAutoScroll } from '../hooks/useAutoScroll.js'
 import { usePendingPermission } from '../hooks/usePendingPermission.js'
 import { useInvalidateFilesOnIdle } from '../hooks/useInvalidateFilesOnIdle.js'
@@ -21,12 +15,14 @@ interface Props {
   loadedMessages: any[] | null
   conversations: Conversation[]
   onSelectConversation: (id: string) => void
+  onDeleteConversation: (id: string) => Promise<void>
 }
 
 export function AgentThread({
   loadedMessages,
   conversations,
   onSelectConversation,
+  onDeleteConversation,
 }: Props) {
   const {
     ref: scrollRef,
@@ -61,6 +57,7 @@ export function AgentThread({
             <RecentConversations
               conversations={conversations}
               onSelect={onSelectConversation}
+              onDelete={onDeleteConversation}
             />
           </ThreadPrimitive.Empty>
         )}
@@ -70,65 +67,16 @@ export function AgentThread({
             AssistantMessage,
           }}
         />
-        {permission &&
-          (permission.toolName === 'AskUserQuestion' ? (
-            <AskUserQuestionRequest
-              permission={permission}
-              onResolved={clearPermission}
-            />
-          ) : (
-            <PermissionRequest
-              permission={permission}
-              onResolved={clearPermission}
-            />
-          ))}
+        {permission && (
+          <PendingRequest
+            key={permission.id}
+            permission={permission}
+            onResolved={() => clearPermission(permission.id)}
+          />
+        )}
         <div className="h-2" />
       </div>
       <AgentComposer />
     </ThreadPrimitive.Root>
-  )
-}
-
-function AgentComposer() {
-  const isRunning = useAuiState((s) => s.thread.isRunning)
-  const aui = useAui()
-  const handleStop = useCallback(() => {
-    aui.thread().cancelRun()
-  }, [aui])
-
-  return (
-    <div className="shrink-0 border-t border-border bg-surface p-3">
-      <ComposerPrimitive.Root className="flex flex-col rounded-panel border border-border bg-surface-raised transition-colors duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-ring">
-        <ComposerPrimitive.Input
-          placeholder="Ask Claude to edit, create or review content"
-          className="max-h-40 min-h-16 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-base leading-6 text-text outline-none placeholder:text-text-faint"
-          rows={3}
-          autoFocus
-        />
-        <div className="flex items-center justify-between px-2 pb-2">
-          <span className="pl-1 text-xs text-text-faint">
-            Enter to send, Shift + Enter for a new line
-          </span>
-          {isRunning ? (
-            <button
-              type="button"
-              onClick={handleStop}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-danger-soft px-3 text-xs font-medium text-danger-text cursor-pointer transition-colors hover:bg-danger hover:text-white"
-              aria-label="Stop generation"
-            >
-              <TbPlayerStopFilled size={14} />
-              Stop
-            </button>
-          ) : (
-            <ComposerPrimitive.Send
-              className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:cursor-pointer disabled:opacity-40"
-              aria-label="Send"
-            >
-              <TbArrowUp size={16} />
-            </ComposerPrimitive.Send>
-          )}
-        </div>
-      </ComposerPrimitive.Root>
-    </div>
   )
 }

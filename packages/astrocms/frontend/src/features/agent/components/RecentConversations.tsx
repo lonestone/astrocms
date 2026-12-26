@@ -1,15 +1,29 @@
 import React, { useState } from 'react'
-import { TbHistory } from 'react-icons/tb'
+import { TbHistory, TbTrash } from 'react-icons/tb'
+import { extractAttachments } from '../../../../../shared/attachments.js'
 import type { Conversation } from '../../../api.js'
+import { IconButton } from '../../common/components/IconButton.js'
+import { ConfirmDialog } from '../../file/components/ConfirmDialog.js'
 import { stripRolePrefix } from './messages/utils.js'
 
 interface Props {
   conversations: Conversation[]
   onSelect: (id: string) => void
+  onDelete: (id: string) => Promise<void>
 }
 
-export function RecentConversations({ conversations, onSelect }: Props) {
+function labelOf(conv: Conversation): string {
+  const { text } = extractAttachments(conv.customTitle || conv.summary)
+  return stripRolePrefix(text).trim() || 'Attached files'
+}
+
+export function RecentConversations({
+  conversations,
+  onSelect,
+  onDelete,
+}: Props) {
   const [expanded, setExpanded] = useState(false)
+  const [deleting, setDeleting] = useState<Conversation | null>(null)
 
   const visible = expanded ? conversations : conversations.slice(0, 3)
 
@@ -32,19 +46,32 @@ export function RecentConversations({ conversations, onSelect }: Props) {
         Recent conversations
       </div>
       {visible.map((conv) => {
-        const label = stripRolePrefix(conv.customTitle || conv.summary)
+        const label = labelOf(conv)
         return (
-          <button
+          <div
             key={conv.id}
-            type="button"
-            onClick={() => onSelect(conv.id)}
-            className="w-full rounded-md px-2 py-1.5 text-left cursor-pointer transition-colors duration-100 hover:bg-surface-hover"
-            aria-label={`Resume: ${label.slice(0, 50)}`}
+            className="group flex items-start rounded-md transition-colors duration-100 hover:bg-surface-hover"
           >
-            <div className="line-clamp-2 text-ui leading-relaxed text-text">
-              {label}
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={() => onSelect(conv.id)}
+              className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left cursor-pointer"
+              aria-label={`Resume: ${label.slice(0, 50)}`}
+            >
+              <div className="line-clamp-2 text-ui leading-relaxed text-text">
+                {label}
+              </div>
+            </button>
+            <IconButton
+              label={`Delete: ${label.slice(0, 50)}`}
+              size="sm"
+              tone="danger"
+              onClick={() => setDeleting(conv)}
+              className="m-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+            >
+              <TbTrash size={15} />
+            </IconButton>
+          </div>
         )
       })}
       {!expanded && conversations.length > 3 && (
@@ -56,6 +83,18 @@ export function RecentConversations({ conversations, onSelect }: Props) {
         >
           Show all ({conversations.length})
         </button>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete conversation"
+          message={`"${labelOf(deleting)}" will be permanently deleted. Changes made to your files are kept.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeleting(null)}
+          onConfirm={async () => {
+            await onDelete(deleting.id)
+            setDeleting(null)
+          }}
+        />
       )}
     </div>
   )
