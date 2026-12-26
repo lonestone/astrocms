@@ -50,7 +50,7 @@ export function LangPicker({ usedLangs, onSelect }: Props) {
           No language matches
         </div>
       ) : (
-        <div className="grid max-h-64 grid-cols-6 gap-1 overflow-y-auto pr-1">
+        <div className="grid max-h-64 grid-cols-4 gap-1 sm:grid-cols-6 overflow-y-auto pr-1">
           {langs.map((lang) => {
             const disabled = used.has(lang)
             const country = LANG_TO_COUNTRY[lang]
@@ -64,7 +64,7 @@ export function LangPicker({ usedLangs, onSelect }: Props) {
                 title={`${getLangName(lang)}${
                   disabled ? ' (already used)' : ''
                 }`}
-                className={`flex h-7 items-center gap-1.5 rounded-md border px-1.5 text-xs leading-none transition-colors duration-100 ${
+                className={`flex h-7 pointer-coarse:h-9 items-center gap-1.5 rounded-md border px-1.5 text-xs leading-none transition-colors duration-100 ${
                   disabled
                     ? 'border-transparent text-text-faint cursor-not-allowed'
                     : 'border-border cursor-pointer hover:border-accent hover:bg-accent-soft'

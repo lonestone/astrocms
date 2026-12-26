@@ -21,11 +21,11 @@ export function RowActions({
 }: Props) {
   const sortActive = !sortIsDefault
   const iconBase =
-    'flex h-6 w-6 shrink-0 items-center justify-center rounded cursor-pointer text-text-muted transition-colors duration-100 hover:bg-surface-active hover:text-text'
-  const hidden = 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+    'flex h-6 w-6 pointer-coarse:h-9 pointer-coarse:w-8 shrink-0 items-center justify-center rounded cursor-pointer text-text-muted transition-colors duration-100 hover:bg-surface-active hover:text-text'
+  const hidden = 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
 
   return (
-    <span className="absolute right-1 top-0 bottom-0 flex items-center gap-0.5">
+    <span className="absolute right-1 top-0 bottom-0 flex items-center gap-0.5 pointer-coarse:static pointer-coarse:gap-0">
       {isRealFolder && (
         <>
           <button

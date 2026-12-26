@@ -102,7 +102,7 @@ export function GitFileDiff({ path, diff }: Props) {
         const isConfirm = confirm === i
         return (
           <div key={i}>
-            <div className="flex items-center gap-3 bg-surface-inset px-4 py-1">
+            <div className="flex items-center gap-3 bg-surface-inset px-3 py-1 md:px-4">
               <code className="min-w-0 flex-1 truncate font-mono text-xs text-text-muted">
                 {hunk.header}
               </code>
@@ -131,7 +131,7 @@ export function GitFileDiff({ path, diff }: Props) {
                   type="button"
                   onClick={() => handleDiscard(i, hunk)}
                   aria-label="Discard this hunk"
-                  className="inline-flex h-5 items-center gap-1 rounded px-1.5 text-xs text-text-muted cursor-pointer transition-colors hover:bg-danger-soft hover:text-danger-text"
+                  className="inline-flex h-5 pointer-coarse:h-8 items-center gap-1 rounded px-1.5 text-xs text-text-muted cursor-pointer transition-colors hover:bg-danger-soft hover:text-danger-text"
                 >
                   <TbTrash size={13} />
                   Discard
@@ -162,7 +162,7 @@ export function GitFileDiff({ path, diff }: Props) {
                 const markerColor =
                   line.kind === 'context' ? 'text-text-faint' : 'opacity-70'
                 return (
-                  <div key={j} className={`flex px-4 ${bg}`}>
+                  <div key={j} className={`flex px-3 md:px-4 ${bg}`}>
                     <span
                       className={`inline-block w-4 shrink-0 select-none ${markerColor}`}
                     >

@@ -41,8 +41,6 @@ const MODES: Record<
   },
 }
 
-const MENU_HEIGHT = 228
-
 /** Composer control that picks what the agent may do without asking. */
 export function PermissionModeButton() {
   const { permissionMode, setPermissionMode, isRunning } = useAgentRuntime()
@@ -63,7 +61,7 @@ export function PermissionModeButton() {
         disabled={isRunning}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
-          setMenu({ x: rect.left, y: rect.top - MENU_HEIGHT - 4 })
+          setMenu({ x: rect.left, y: rect.top - 4 })
         }}
         aria-haspopup="menu"
         aria-expanded={!!menu}
@@ -79,7 +77,7 @@ export function PermissionModeButton() {
           x={menu.x}
           y={menu.y}
           width={280}
-          estimatedHeight={MENU_HEIGHT}
+          side="above"
           onClose={closeMenu}
         >
           <MenuLabel>Permission mode</MenuLabel>

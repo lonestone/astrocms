@@ -25,7 +25,7 @@ export function AgentPanel({ open }: Props) {
     deleteConversation,
   } = useAgentRuntime()
 
-  const { width, handleMouseDown } = useResizablePanel({
+  const { width, handlePointerDown } = useResizablePanel({
     storageKey: 'cms-agent-panel-width',
     defaultWidth: 380,
     minWidth: 250,
@@ -35,10 +35,10 @@ export function AgentPanel({ open }: Props) {
 
   return (
     <>
-      {open && <ResizeHandle side="left" onMouseDown={handleMouseDown} />}
+      {open && <ResizeHandle onPointerDown={handlePointerDown} />}
       <aside
-        style={{ width: open ? width : 0 }}
-        className={`flex shrink-0 flex-col overflow-hidden bg-surface ${
+        style={{ '--panel-width': `${width}px` } as React.CSSProperties}
+        className={`flex flex-col overflow-hidden bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-15 max-lg:w-full max-lg:animate-drawer-right md:max-lg:w-105 md:max-lg:shadow-dialog lg:w-(--panel-width) lg:min-w-60 ${
           open ? '' : 'hidden'
         }`}
         aria-hidden={!open}

@@ -221,7 +221,7 @@ export function TreeItem(props: TreeItemProps) {
           }
         }}
         style={{ paddingLeft }}
-        className={`group relative mx-1.5 flex h-8 items-center gap-1.5 rounded-md pr-1 select-none transition-colors duration-100 ${
+        className={`group relative mx-1.5 flex h-8 pointer-coarse:h-10 items-center gap-1.5 rounded-md pr-1 select-none transition-colors duration-100 ${
           isSelected
             ? 'bg-accent-soft text-accent-text'
             : 'text-text hover:bg-surface-hover'

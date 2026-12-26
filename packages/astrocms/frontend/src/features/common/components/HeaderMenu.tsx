@@ -21,16 +21,16 @@ export function HeaderMenu() {
 
   useEffect(() => {
     if (!open) return
-    function onClick(e: MouseEvent) {
+    function onClick(e: PointerEvent) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') setOpen(false)
     }
-    window.addEventListener('mousedown', onClick)
+    window.addEventListener('pointerdown', onClick)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('mousedown', onClick)
+      window.removeEventListener('pointerdown', onClick)
       window.removeEventListener('keydown', onKey)
     }
   }, [open])

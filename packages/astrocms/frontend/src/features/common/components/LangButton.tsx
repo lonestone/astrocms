@@ -25,7 +25,7 @@ export default function LangButton({ lang, active, onClick }: Props) {
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
-      className={`flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-ui leading-none cursor-pointer transition-colors duration-150 ${
+      className={`flex h-7 pointer-coarse:h-8 shrink-0 items-center gap-1.5 rounded-[5px] px-2.5 text-ui leading-none cursor-pointer transition-colors duration-150 ${
         active
           ? 'bg-surface-raised text-text shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--c-border)]'
           : 'text-text-muted hover:text-text'

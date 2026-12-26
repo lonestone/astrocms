@@ -46,7 +46,7 @@ function buildOptions(
 }
 
 const rowClass =
-  'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left cursor-pointer text-ui text-text transition-colors duration-100 hover:bg-surface-hover'
+  'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 pointer-coarse:py-2 text-left cursor-pointer text-ui text-text transition-colors duration-100 hover:bg-surface-hover'
 
 export function SortMenu({
   x,
@@ -59,17 +59,9 @@ export function SortMenu({
   onClose,
 }: Props) {
   const options = buildOptions(schema)
-  const rowH = 28
-  const estimatedHeight = 24 * 2 + rowH * options.length * 2 + 24
 
   return (
-    <Menu
-      x={x}
-      y={y}
-      width={240}
-      estimatedHeight={estimatedHeight}
-      onClose={onClose}
-    >
+    <Menu x={x} y={y} width={240} onClose={onClose}>
       <MenuLabel>Sort by</MenuLabel>
       {options.map((opt) => {
         const isActive = currentSort.field === opt.field
@@ -118,7 +110,7 @@ export function SortMenu({
                 }}
                 aria-label="Sort ascending"
                 title="Ascending"
-                className={`rounded p-0.5 cursor-pointer hover:bg-surface-active ${
+                className={`rounded p-0.5 pointer-coarse:p-1.5 cursor-pointer hover:bg-surface-active ${
                   isActive && currentSort.order === 'asc'
                     ? 'text-accent-text'
                     : 'text-text-muted'
@@ -134,7 +126,7 @@ export function SortMenu({
                 }}
                 aria-label="Sort descending"
                 title="Descending"
-                className={`rounded p-0.5 cursor-pointer hover:bg-surface-active ${
+                className={`rounded p-0.5 pointer-coarse:p-1.5 cursor-pointer hover:bg-surface-active ${
                   isActive && currentSort.order === 'desc'
                     ? 'text-accent-text'
                     : 'text-text-muted'

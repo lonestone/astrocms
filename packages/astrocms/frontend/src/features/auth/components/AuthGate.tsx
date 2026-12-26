@@ -48,7 +48,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (status === 'loading') {
     return (
-      <div className="flex h-screen items-center justify-center bg-bg">
+      <div className="flex h-dvh items-center justify-center bg-bg">
         <div className="flex items-center gap-2 text-xs text-text-muted">
           <span className="skeleton h-2 w-24" />
         </div>
@@ -58,7 +58,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (status === 'gated') {
     return (
-      <div className="flex h-screen items-center justify-center bg-bg p-4">
+      <div className="flex h-dvh items-center justify-center bg-bg p-4">
         <form
           onSubmit={handleSubmit}
           className="flex w-full max-w-xs flex-col gap-5 rounded-panel border border-border bg-surface-raised p-6 shadow-dialog"

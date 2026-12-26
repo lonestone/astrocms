@@ -1,12 +1,13 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 interface MenuProps {
   /** Viewport coordinates of the anchor point. */
   x: number
   y: number
   width?: number
-  /** Estimated height, used to keep the menu inside the viewport. */
-  estimatedHeight?: number
+  /** Side of the anchor point the menu opens on. */
+  side?: 'above' | 'below'
   onClose: () => void
   children: React.ReactNode
   className?: string
@@ -14,48 +15,56 @@ interface MenuProps {
 
 /**
  * Floating menu surface positioned at a viewport point, clamped to stay on
- * screen. Closes on outside click and Escape.
+ * screen. Closes on outside press and Escape. Rendered in <body>, so it is
+ * never trapped under the header by the panel that opened it.
  */
 export function Menu({
   x,
   y,
   width = 200,
-  estimatedHeight = 200,
+  side = 'below',
   onClose,
   children,
   className = '',
 }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(0)
+
+  // Measured before paint, on every render since the content may change
+  useLayoutEffect(() => {
+    setHeight(ref.current?.offsetHeight ?? 0)
+  })
 
   useEffect(() => {
-    function handleClick(e: MouseEvent) {
+    function handleClick(e: PointerEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose()
     }
-    document.addEventListener('mousedown', handleClick)
+    document.addEventListener('pointerdown', handleClick)
     document.addEventListener('keydown', handleKey)
     return () => {
-      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('pointerdown', handleClick)
       document.removeEventListener('keydown', handleKey)
     }
   }, [onClose])
 
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1000
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 1000
+  const { innerWidth: vw, innerHeight: vh } = window
   const left = Math.max(8, Math.min(x, vw - width - 8))
-  const top = Math.max(8, Math.min(y, vh - estimatedHeight - 8))
+  const wantedTop = side === 'above' ? y - height : y
+  const top = Math.max(8, Math.min(wantedTop, vh - height - 8))
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="menu"
-      className={`fixed z-[900] popover-surface p-1 text-ui animate-pop-in ${className}`}
+      className={`fixed z-[900] max-h-[calc(100dvh-1rem)] overflow-y-auto popover-surface p-1 text-ui animate-pop-in ${className}`}
       style={{ left, top, width }}
     >
       {children}
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -83,7 +92,7 @@ export function MenuItem({
     <button
       type="button"
       role="menuitem"
-      className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left cursor-pointer transition-colors duration-100 disabled:cursor-default disabled:opacity-50 ${tone} ${
+      className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 pointer-coarse:py-2 text-left cursor-pointer transition-colors duration-100 disabled:cursor-default disabled:opacity-50 ${tone} ${
         active ? 'bg-surface-hover' : ''
       } ${className}`}
       {...props}

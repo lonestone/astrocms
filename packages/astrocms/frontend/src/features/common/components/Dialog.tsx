@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { TbX } from 'react-icons/tb'
 import { IconButton } from './IconButton.js'
 
@@ -28,7 +29,8 @@ const widthClasses: Record<Width, string> = {
 
 /**
  * Modal shell shared by every dialog: overlay, panel, header, footer.
- * Escape and overlay click both close it.
+ * Escape and overlay click both close it. Rendered in <body>, so a dialog
+ * opened from a side panel covers the whole screen.
  */
 export function Dialog({
   title,
@@ -52,9 +54,9 @@ export function Dialog({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-overlay p-4 animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-overlay p-3 sm:p-4 animate-fade-in"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -62,7 +64,7 @@ export function Dialog({
       <div
         role="dialog"
         aria-modal="true"
-        className={`flex w-full flex-col overflow-hidden rounded-panel bg-surface-raised shadow-dialog animate-pop-in ${widthClasses[width]} ${className}`}
+        className={`flex max-h-full w-full flex-col overflow-hidden rounded-panel bg-surface-raised shadow-dialog animate-pop-in ${widthClasses[width]} ${className}`}
       >
         <div className="flex items-start gap-3 px-5 pt-4 pb-3">
           <div className="min-w-0 flex-1">
@@ -86,11 +88,12 @@ export function Dialog({
           {children}
         </div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

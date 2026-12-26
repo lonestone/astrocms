@@ -69,7 +69,7 @@ export default function FrontmatterEditor({
   onChange,
 }: Props) {
   return (
-    <div className="flex flex-col gap-2 border-b border-border bg-surface px-5 py-4 text-ui">
+    <div className="flex flex-col gap-3 border-b border-border bg-surface px-3 py-3 @min-[480px]:gap-2 @min-[480px]:px-5 @min-[480px]:py-4 text-ui">
       <FieldGroup
         schema={schema}
         data={frontmatter}
@@ -114,7 +114,7 @@ function FieldGroup({ schema, data, onChange, depth }: FieldGroupProps) {
           return (
             <div
               key={field.name}
-              className={depth > 0 ? 'ml-4 border-l border-border pl-3' : ''}
+              className={depth > 0 ? 'ml-1 border-l border-border pl-3 @min-[480px]:ml-4' : ''}
             >
               <div className="pt-2 pb-1 text-xs font-semibold text-text-muted">
                 {formatLabel(field.name)}
@@ -189,7 +189,7 @@ function ObjectArrayField({
     onChange([...items, {}])
   }
   return (
-    <div className={depth > 0 ? 'ml-4 border-l border-border pl-3' : ''}>
+    <div className={depth > 0 ? 'ml-1 border-l border-border pl-3 @min-[480px]:ml-4' : ''}>
       <div className="pt-2 pb-1 text-xs font-semibold text-text-muted">
         {formatLabel(name)}
       </div>
@@ -197,7 +197,7 @@ function ObjectArrayField({
         {items.map((item, i) => (
           <div
             key={i}
-            className="relative flex flex-col gap-1 rounded-md border border-border bg-surface-raised py-1.5 pl-2.5 pr-8"
+            className="relative flex flex-col gap-1 rounded-md border border-border bg-surface-raised py-1.5 pl-2.5 pr-8 pointer-coarse:pr-10"
           >
             <IconButton
               label="Remove item"

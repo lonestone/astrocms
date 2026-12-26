@@ -11,8 +11,8 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const sizeClasses: Record<Size, string> = {
-  sm: 'h-6 w-6',
-  md: 'h-8 w-8',
+  sm: 'h-6 w-6 pointer-coarse:h-8 pointer-coarse:w-8',
+  md: 'h-8 w-8 pointer-coarse:h-9 pointer-coarse:w-9',
 }
 
 const toneClasses: Record<Tone, string> = {

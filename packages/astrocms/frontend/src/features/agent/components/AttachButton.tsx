@@ -9,8 +9,6 @@ import { useMediaModal, type MediaFile } from '../../file/components/MediaModal.
 import { attachmentContent } from '../utils/attachmentAdapter.js'
 import { mediaAttachmentUrl } from '../utils/attachmentUrls.js'
 
-const MENU_HEIGHT = 74
-
 /** Composer button that attaches files from the computer or the media library. */
 export function AttachButton() {
   const aui = useAui()
@@ -48,7 +46,7 @@ export function AttachButton() {
         aria-expanded={!!menu}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
-          setMenu({ x: rect.left, y: rect.top - MENU_HEIGHT - 4 })
+          setMenu({ x: rect.left, y: rect.top - 4 })
         }}
       >
         <TbPaperclip size={16} />
@@ -66,7 +64,7 @@ export function AttachButton() {
           x={menu.x}
           y={menu.y}
           width={220}
-          estimatedHeight={MENU_HEIGHT}
+          side="above"
           onClose={closeMenu}
         >
           <MenuItem

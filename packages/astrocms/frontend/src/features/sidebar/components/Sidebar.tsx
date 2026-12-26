@@ -28,10 +28,12 @@ import { TreeItem } from './TreeItem.js'
 type SortMenuState = { folderPath: string; x: number; y: number } | null
 
 interface Props {
+  /** Whether the drawer is open, on screens too narrow for a fixed sidebar. */
+  open: boolean
   onSelectFile: (path: string) => void
 }
 
-export function Sidebar({ onSelectFile }: Props) {
+export function Sidebar({ open, onSelectFile }: Props) {
   const location = useLocation()
   const navigate = useNavigate()
   const files = useFiles()
@@ -41,7 +43,7 @@ export function Sidebar({ onSelectFile }: Props) {
 
   const { openFolders, toggleFolder } = useOpenFolders(selectedFile)
 
-  const { width, handleMouseDown } = useResizablePanel({
+  const { width, handlePointerDown } = useResizablePanel({
     storageKey: 'cms-sidebar-width',
     defaultWidth: 260,
     minWidth: 150,
@@ -163,8 +165,11 @@ export function Sidebar({ onSelectFile }: Props) {
   return (
     <>
       <aside
-        style={{ width }}
-        className="flex shrink-0 flex-col overflow-auto bg-surface"
+        aria-label="Files"
+        style={{ '--panel-width': `${width}px` } as React.CSSProperties}
+        className={`flex shrink-0 flex-col overflow-auto overscroll-contain bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-15 max-lg:w-80 max-lg:max-w-[85%] max-lg:shadow-dialog max-lg:animate-drawer-left lg:w-(--panel-width) ${
+          open ? '' : 'max-lg:hidden'
+        }`}
       >
         <SidebarSearch query={query} onChange={setQuery} />
         <div className="pb-3 pt-1">
@@ -218,7 +223,7 @@ export function Sidebar({ onSelectFile }: Props) {
           ))}
         </div>
       </aside>
-      <ResizeHandle side="right" onMouseDown={handleMouseDown} />
+      <ResizeHandle onPointerDown={handlePointerDown} />
 
       {sortMenu && (
         <SortMenuWrapper

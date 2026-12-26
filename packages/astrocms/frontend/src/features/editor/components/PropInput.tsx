@@ -12,10 +12,10 @@ import { inputClass } from '../../common/components/Input.js'
 export const inputClassName = inputClass
 
 export const labelClassName =
-  'flex items-start gap-3 text-ui text-text-secondary select-none'
+  'flex flex-col gap-1 text-ui text-text-secondary select-none @min-[480px]:flex-row @min-[480px]:items-start @min-[480px]:gap-3'
 
 const labelTextClassName =
-  'w-36 shrink-0 truncate pt-2 text-ui font-medium leading-5 text-text-muted'
+  'shrink-0 truncate text-ui font-medium leading-5 text-text-muted @min-[480px]:w-36 @min-[480px]:pt-2'
 
 /**
  * Input that keeps local state and only calls onChange on blur or Enter.
@@ -110,7 +110,7 @@ export function ImagePropInput({
   return (
     <label className={labelClassName}>
       <span className={labelTextClassName}>{formatLabel(name)}</span>
-      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-1.5 @min-[480px]:flex-1">
         {previewSrc && (
           <span className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-inset">
             <img
@@ -151,7 +151,7 @@ function StringArrayInput({
   return (
     <div className={labelClassName}>
       <span className={labelTextClassName}>{formatLabel(name)}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1 @min-[480px]:flex-1">
         {items.map((item, i) => (
           <div key={i} className="flex items-center gap-1">
             <DeferredInput
@@ -242,7 +242,7 @@ export function PropInput({
     return (
       <label className={`${labelClassName} cursor-pointer`}>
         <span className={labelTextClassName}>{formatLabel(name)}</span>
-        <span className="flex h-9 items-center">
+        <span className="flex h-6 items-center @min-[480px]:h-9">
           <input
             type="checkbox"
             checked={value === 'true'}

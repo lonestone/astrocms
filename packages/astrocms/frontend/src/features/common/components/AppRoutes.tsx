@@ -7,12 +7,13 @@ import { Placeholder } from './Placeholder.js'
 interface Props {
   filePath: string | null
   onSelectFile: (path: string) => void
+  onBrowseFiles: () => void
 }
 
-export function AppRoutes({ filePath, onSelectFile }: Props) {
+export function AppRoutes({ filePath, onSelectFile, onBrowseFiles }: Props) {
   return (
     <Routes>
-      <Route path="/" element={<Placeholder />} />
+      <Route path="/" element={<Placeholder onBrowseFiles={onBrowseFiles} />} />
       <Route path="/git" element={<GitReview />} />
       <Route
         path="/edit/*"

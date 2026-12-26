@@ -31,8 +31,8 @@ export function useResizablePanel({
     localStorage.setItem(storageKey, String(width))
   }, [storageKey, width])
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
       e.preventDefault()
       draggingRef.current = true
       startXRef.current = e.clientX
@@ -40,7 +40,7 @@ export function useResizablePanel({
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'
 
-      function handleMouseMove(e: MouseEvent) {
+      function handlePointerMove(e: PointerEvent) {
         if (!draggingRef.current) return
         const delta = e.clientX - startXRef.current
         const newWidth =
@@ -50,19 +50,21 @@ export function useResizablePanel({
         setWidth(Math.max(minWidth, Math.min(maxWidth, newWidth)))
       }
 
-      function handleMouseUp() {
+      function handlePointerUp() {
         draggingRef.current = false
         document.body.style.cursor = ''
         document.body.style.userSelect = ''
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
+        document.removeEventListener('pointermove', handlePointerMove)
+        document.removeEventListener('pointerup', handlePointerUp)
+        document.removeEventListener('pointercancel', handlePointerUp)
       }
 
-      document.addEventListener('mousemove', handleMouseMove)
-      document.addEventListener('mouseup', handleMouseUp)
+      document.addEventListener('pointermove', handlePointerMove)
+      document.addEventListener('pointerup', handlePointerUp)
+      document.addEventListener('pointercancel', handlePointerUp)
     },
     [width, minWidth, maxWidth, side]
   )
 
-  return { width, handleMouseDown }
+  return { width, handlePointerDown }
 }

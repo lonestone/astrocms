@@ -9,7 +9,7 @@ interface Props {
 export function SidebarSearch({ query, onChange }: Props) {
   return (
     <div className="sticky top-0 z-10 bg-surface px-2 pt-2 pb-1">
-      <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-surface-raised px-2 transition-colors duration-150 hover:border-border-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-ring">
+      <div className="flex h-8 pointer-coarse:h-10 items-center gap-2 rounded-md border border-border bg-surface-raised px-2 transition-colors duration-150 hover:border-border-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-ring">
         <TbSearch size={16} className="shrink-0 text-text-muted" />
         <input
           type="text"

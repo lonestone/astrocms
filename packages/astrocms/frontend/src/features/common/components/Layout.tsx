@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react'
+import React from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Sidebar } from '../../sidebar/components/Sidebar.js'
 import { AgentPanel } from '../../agent/components/AgentPanel.js'
@@ -6,6 +6,7 @@ import { AgentRuntimeProvider } from '../../agent/contexts/AgentRuntimeContext.j
 import { FilePathProvider } from '../../editor/contexts/FilePathContext.js'
 import { CurrentLangProvider } from '../contexts/CurrentLangContext.js'
 import { Header } from './Header.js'
+import { DrawerBackdrop } from './DrawerBackdrop.js'
 import { AppRoutes } from './AppRoutes.js'
 import { usePanelToggles } from '../hooks/usePanelToggles.js'
 import { useCurrentFilePath } from '../hooks/useCurrentFilePath.js'
@@ -15,10 +16,8 @@ export function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const filePath = useCurrentFilePath()
-  const { agentOpen, setAgentOpen, toggleAgent } = usePanelToggles()
+  const panels = usePanelToggles(location.key)
   useGitRemoteSync()
-
-  const openAgent = useCallback(() => setAgentOpen(true), [setAgentOpen])
 
   function handleSelectFile(path: string) {
     navigate(`/edit/${path}`)
@@ -26,24 +25,36 @@ export function Layout() {
 
   const isGitRoute = location.pathname.startsWith('/git')
   const mainClass = isGitRoute
-    ? 'flex min-w-0 flex-1 flex-col overflow-hidden bg-bg'
-    : 'min-w-0 flex-1 overflow-auto bg-bg p-4'
+    ? '@container flex min-w-0 flex-1 flex-col overflow-hidden bg-bg lg:min-w-80'
+    : '@container min-w-0 flex-1 overflow-auto bg-bg p-3 md:p-4 lg:min-w-80'
 
   return (
-    <AgentRuntimeProvider onRequestOpen={openAgent}>
+    <AgentRuntimeProvider onRequestOpen={panels.openAgent}>
       <CurrentLangProvider filePath={filePath}>
         <FilePathProvider filePath={filePath}>
           <Header
-            agentOpen={agentOpen}
-            onToggleAgent={toggleAgent}
+            filesOpen={panels.filesOpen}
+            onToggleFiles={panels.toggleFiles}
+            agentOpen={panels.agentOpen}
+            onToggleAgent={panels.toggleAgent}
             onNavigateGit={() => navigate('/git')}
           />
-          <div className="flex flex-1 overflow-hidden">
-            <Sidebar onSelectFile={handleSelectFile} />
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            <Sidebar
+              open={panels.filesOpen}
+              onSelectFile={handleSelectFile}
+            />
             <main className={mainClass}>
-              <AppRoutes filePath={filePath} onSelectFile={handleSelectFile} />
+              <AppRoutes
+                filePath={filePath}
+                onSelectFile={handleSelectFile}
+                onBrowseFiles={panels.toggleFiles}
+              />
             </main>
-            <AgentPanel open={agentOpen} />
+            {panels.drawerOpen && (
+              <DrawerBackdrop onClose={panels.closeDrawer} />
+            )}
+            <AgentPanel open={panels.agentOpen} />
           </div>
         </FilePathProvider>
       </CurrentLangProvider>

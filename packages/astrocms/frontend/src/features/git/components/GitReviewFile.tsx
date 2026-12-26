@@ -72,7 +72,7 @@ export function GitReviewFile({ file, diff }: Props) {
     >
       <header
         onClick={handleHeaderClick}
-        className="sticky top-0 z-10 flex cursor-pointer select-none items-center gap-3 border-b border-border bg-surface px-4 py-2.5 transition-colors hover:bg-surface-hover"
+        className="sticky top-0 z-10 flex cursor-pointer select-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 md:px-4 py-2.5 transition-colors hover:bg-surface-hover"
       >
         <input
           type="checkbox"
@@ -90,14 +90,14 @@ export function GitReviewFile({ file, diff }: Props) {
           {STATUS_LABEL[file.status] || file.status}
         </span>
         <span
-          className="min-w-0 flex-1 truncate font-mono text-ui"
+          className="flex min-w-0 flex-1 font-mono text-ui"
           title={file.path}
         >
-          <span className="text-text-muted">{dir}</span>
-          <span className="text-text">{base}</span>
+          <span className="min-w-0 truncate text-text-muted">{dir}</span>
+          <span className="max-w-[75%] shrink-0 truncate text-text">{base}</span>
         </span>
         {confirmDiscard ? (
-          <div className="flex gap-1">
+          <div className="flex gap-1 @max-[560px]:w-full @max-[560px]:justify-end">
             <Button size="sm" variant="danger" onClick={handleDiscard}>
               Discard changes
             </Button>
@@ -121,7 +121,7 @@ export function GitReviewFile({ file, diff }: Props) {
             aria-label={`Discard all changes for ${file.path}`}
             className="hover:text-danger-text!"
           >
-            Discard
+            <span className="@max-[560px]:hidden">Discard</span>
           </Button>
         )}
       </header>

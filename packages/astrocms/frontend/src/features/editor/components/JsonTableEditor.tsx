@@ -73,50 +73,52 @@ export default function JsonTableEditor({ value, schema, onChange }: Props) {
 
   return (
     <div className="py-1">
-      <table className="w-full border-collapse m-0! text-ui">
-        <thead>
-          <tr>
-            {schema.map((s) => (
-              <th
-                key={s.name}
-                className="border-b border-border px-1 py-1 text-left text-xs font-medium text-text-muted"
-              >
-                {s.name}
-              </th>
-            ))}
-            <th className="w-6" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, rowIndex) => (
-            <tr key={rowIndex}>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse m-0! text-ui">
+          <thead>
+            <tr>
               {schema.map((s) => (
-                <td key={s.name} className="px-1 py-0.5">
-                  <input
-                    type="text"
-                    value={row[s.name] ?? ''}
-                    onChange={(e) =>
-                      handleCellChange(rowIndex, s.name, e.target.value)
-                    }
-                    className={`${inputClassName} w-full`}
-                    style={{ flex: undefined }}
-                  />
-                </td>
-              ))}
-              <td className="py-0.5">
-                <IconButton
-                  label="Remove row"
-                  size="sm"
-                  tone="danger"
-                  onClick={() => handleRemoveRow(rowIndex)}
+                <th
+                  key={s.name}
+                  className="border-b border-border px-1 py-1 text-left text-xs font-medium text-text-muted"
                 >
-                  <TbX size={14} />
-                </IconButton>
-              </td>
+                  {s.name}
+                </th>
+              ))}
+              <th className="w-6" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {schema.map((s) => (
+                  <td key={s.name} className="px-1 py-0.5">
+                    <input
+                      type="text"
+                      value={row[s.name] ?? ''}
+                      onChange={(e) =>
+                        handleCellChange(rowIndex, s.name, e.target.value)
+                      }
+                      className={`${inputClassName} w-full min-w-32`}
+                      style={{ flex: undefined }}
+                    />
+                  </td>
+                ))}
+                <td className="py-0.5">
+                  <IconButton
+                    label="Remove row"
+                    size="sm"
+                    tone="danger"
+                    onClick={() => handleRemoveRow(rowIndex)}
+                  >
+                    <TbX size={14} />
+                  </IconButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Button
         variant="dashed"
         size="sm"

@@ -54,7 +54,7 @@ export default function Button({
       className={`${base} ${sizeClasses[size]} ${look} ${className}`}
       {...props}
     >
-      {icon && <span className="shrink-0 -ml-0.5 inline-flex">{icon}</span>}
+      {icon && <span className="shrink-0 inline-flex lg:-ml-0.5">{icon}</span>}
       {children}
     </button>
   )

@@ -17,13 +17,7 @@ interface Props {
 
 export function ActionsMenu({ items, x, y, onClose }: Props) {
   return (
-    <Menu
-      x={x}
-      y={y}
-      width={184}
-      estimatedHeight={items.length * 30 + 8}
-      onClose={onClose}
-    >
+    <Menu x={x} y={y} width={184} onClose={onClose}>
       {items.map((item, i) => (
         <MenuItem
           key={i}

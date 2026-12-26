@@ -146,10 +146,10 @@ export function GitReview() {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="flex-1 overflow-auto px-6 pt-5 pb-48">
+      <div className="flex-1 overflow-auto px-3 pt-4 pb-48 md:px-6 md:pt-5">
         <div className="mx-auto flex max-w-5xl flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="min-w-0 flex-1 basis-40">
               <h1 className="text-lg font-semibold tracking-tight">
                 Review changes
               </h1>
@@ -167,31 +167,33 @@ export function GitReview() {
                     : `${files.length} file${files.length === 1 ? '' : 's'} changed, ${stagedCount} selected to publish`}
               </p>
             </div>
-            {files.length > 0 && (
-              <label className="flex h-8 cursor-pointer select-none items-center gap-2 rounded-md border border-border bg-surface-raised px-3 text-ui font-medium text-text transition-colors hover:bg-surface-hover">
-                <input
-                  type="checkbox"
-                  checked={allStaged}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someStaged
-                  }}
-                  onChange={handleToggleAll}
-                  className="h-3.5 w-3.5 accent-accent"
-                />
-                Select all
-              </label>
-            )}
-            <IconButton
-              label="Refresh"
-              onClick={handleRefresh}
-              disabled={refreshing}
-            >
-              {refreshing ? (
-                <TbLoader2 size={16} className="animate-spin" />
-              ) : (
-                <TbRefresh size={16} />
+            <div className="flex items-center gap-3">
+              {files.length > 0 && (
+                <label className="flex h-8 cursor-pointer select-none items-center gap-2 rounded-md border border-border bg-surface-raised px-3 text-ui font-medium text-text transition-colors hover:bg-surface-hover">
+                  <input
+                    type="checkbox"
+                    checked={allStaged}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someStaged
+                    }}
+                    onChange={handleToggleAll}
+                    className="h-3.5 w-3.5 accent-accent"
+                  />
+                  Select all
+                </label>
               )}
-            </IconButton>
+              <IconButton
+                label="Refresh"
+                onClick={handleRefresh}
+                disabled={refreshing}
+              >
+                {refreshing ? (
+                  <TbLoader2 size={16} className="animate-spin" />
+                ) : (
+                  <TbRefresh size={16} />
+                )}
+              </IconButton>
+            </div>
           </div>
 
           {prMode && branch && (
@@ -262,7 +264,7 @@ export function GitReview() {
       </div>
 
       {showBottomBar && (
-        <div className="absolute inset-x-0 bottom-0 z-20 border-t border-border bg-surface-raised px-6 py-3 shadow-bar">
+        <div className="absolute inset-x-0 bottom-0 z-20 border-t border-border bg-surface-raised px-3 py-3 shadow-bar md:px-6">
           <div className="mx-auto flex max-w-5xl flex-col gap-2">
             {lockedToBase ? (
               <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -481,7 +483,7 @@ function BranchBar({
               href={branch.openPr.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-accent-text hover:underline"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs font-medium text-accent-text hover:underline"
             >
               <TbGitPullRequest size={14} className="shrink-0" />
               <span className="truncate">

@@ -306,7 +306,7 @@ function MediaModalOverlay({
       onClose={onClose}
       width="lg"
       flush
-      className="max-h-[80vh]"
+      className="sm:max-h-[80dvh]"
       headerActions={
         <>
           <Button
@@ -377,7 +377,7 @@ function MediaModalOverlay({
                     handleNavigate(entry.path)
                   }
                 }}
-                className="flex h-8 items-center gap-2 rounded-md px-2 text-ui text-text cursor-pointer transition-colors hover:bg-surface-hover"
+                className="flex h-8 pointer-coarse:h-10 items-center gap-2 rounded-md px-2 text-ui text-text cursor-pointer transition-colors hover:bg-surface-hover"
               >
                 <TbFolder size={16} className="shrink-0 text-text-secondary" />
                 <span className="truncate">{entry.name}</span>
@@ -433,7 +433,7 @@ function MediaModalOverlay({
                         ).getBoundingClientRect()
                         openEntryMenu(entry, rect.right, rect.bottom)
                       }}
-                      className="absolute top-2 right-2 z-10 bg-surface-raised/90 opacity-0 shadow-popover group-hover:opacity-100 focus-visible:opacity-100"
+                      className="absolute top-2 right-2 z-10 bg-surface-raised/90 opacity-0 shadow-popover group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     >
                       <TbDots size={15} />
                     </IconButton>

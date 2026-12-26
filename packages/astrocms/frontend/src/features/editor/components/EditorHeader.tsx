@@ -113,7 +113,7 @@ export default function EditorHeader({
     : []
 
   return (
-    <div className="mb-3 flex min-h-9 items-center gap-3">
+    <div className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
       <div
         className="group flex min-w-0 flex-1 items-center gap-1"
         onContextMenu={(e) => {
@@ -154,15 +154,15 @@ export default function EditorHeader({
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
             openSelfMenu(rect.right, rect.bottom)
           }}
-          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <TbDots size={18} />
         </IconButton>
       </div>
 
       {localeSiblings && localeSiblings.length > 1 && (
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="flex items-center gap-0.5 rounded-md bg-surface-active/70 p-0.5">
+        <div className="order-last flex w-full min-w-0 items-center gap-1 @min-[720px]:order-none @min-[720px]:w-auto">
+          <div className="flex min-w-0 items-center overflow-x-auto gap-0.5 rounded-md bg-surface-active/70 p-0.5">
             {localeSiblings.map((s) => (
               <span
                 key={s.lang}
