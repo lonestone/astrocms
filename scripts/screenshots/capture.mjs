@@ -72,7 +72,7 @@ const SCENES = [
     extraContent: 'content-agent',
     agentOpen: true,
     gitFiles: [
-      { status: '?', staged: false, path: `src/content/${writtenFile}` },
+      { status: '?', path: `src/content/${writtenFile}` },
     ],
   },
 ]

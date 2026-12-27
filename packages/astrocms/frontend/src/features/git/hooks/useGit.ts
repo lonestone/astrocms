@@ -3,7 +3,6 @@ import {
   useQuery,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from '@tanstack/react-query'
 import {
   fetchGitStatus,
@@ -15,10 +14,7 @@ import {
   gitDiscardHunk,
   gitPull,
   gitPush,
-  gitStage,
-  gitUnstage,
   gitUpdateBranch,
-  type GitStatusResponse,
 } from '../../../api.js'
 
 /**
@@ -170,63 +166,6 @@ export function useGitDiscardHunk() {
       invalidate()
       queryClient.invalidateQueries({ queryKey: ['tree'] })
     },
-  })
-}
-
-/**
- * Optimistic stage/unstage: flip the staged flags in the gitStatus cache
- * immediately so checkboxes respond to clicks without waiting for the server
- * round-trip. Returns the previous cache snapshot so onError can roll back.
- */
-async function optimisticStaged(
-  queryClient: QueryClient,
-  staged: boolean,
-  paths: string[]
-) {
-  await queryClient.cancelQueries({ queryKey: ['gitStatus'] })
-  const previous = queryClient.getQueryData<GitStatusResponse>(['gitStatus'])
-  queryClient.setQueryData<GitStatusResponse>(['gitStatus'], (old) => {
-    if (!old?.files) return old
-    const set = new Set(paths)
-    return {
-      ...old,
-      files: old.files.map((f) => (set.has(f.path) ? { ...f, staged } : f)),
-    }
-  })
-  return { previous }
-}
-
-function restoreStaged(
-  queryClient: QueryClient,
-  context?: { previous?: GitStatusResponse }
-) {
-  if (context?.previous) queryClient.setQueryData(['gitStatus'], context.previous)
-}
-
-function settleGitQueries(queryClient: QueryClient) {
-  queryClient.invalidateQueries({ queryKey: ['gitStatus'] })
-  queryClient.invalidateQueries({ queryKey: ['gitDiffs'] })
-}
-
-export function useGitStage() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (paths: string[]) => gitStage(paths),
-    onMutate: (paths) => optimisticStaged(queryClient, true, paths),
-    onError: (_err, _paths, context) => restoreStaged(queryClient, context),
-    onSettled: () => settleGitQueries(queryClient),
-  })
-}
-
-export function useGitUnstage() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (paths: string[]) => gitUnstage(paths),
-    onMutate: (paths) => optimisticStaged(queryClient, false, paths),
-    onError: (_err, _paths, context) => restoreStaged(queryClient, context),
-    onSettled: () => settleGitQueries(queryClient),
   })
 }
 

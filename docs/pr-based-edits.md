@@ -30,7 +30,7 @@ merging PRs from the CMS, CI check status display, forges other than GitHub.
 
 - `backend/routes/git.ts` shells out to git through one helper. The branch is a
   single value from `GIT_BRANCH || 'main'` (`getBranch()`). Endpoints:
-  `/status`, `/remote-status`, `/diffs`, `/stage`, `/unstage`, `/commit`
+  `/status`, `/remote-status`, `/diffs`, `/commit`
   (optional `push`), `/pull`, `/discard-hunk`, `/discard`.
 - Remote auth: `GIT_PAT` + `GIT_REPO_URL` are injected into the origin URL
   (`ensureAuthedRemote()`).
@@ -217,7 +217,7 @@ Contents: Read and write, Pull requests: Read and write), point
 - [ ] Push & open PR with a title: branch is pushed, a PR opens against `main`, the link shows up in the branch bar
 - [ ] Commit again and push: the same PR is updated, no title is asked, no second PR is created
 - [ ] Push a commit to `main` from another clone: "1 behind main" badge + "Update from main" button appear; clicking it merges cleanly
-- [ ] Agent in PR mode: "Commit N files with the agent" commits but does not push
+- [ ] Agent in PR mode: "Save N files to the branch" commits but does not push
 - [ ] The header menu (pull) is hidden in PR mode
 - [ ] Disable the flag again: the old commit-&-publish-to-main behavior works
 

@@ -14,6 +14,7 @@ export function useFileOps() {
     qc.invalidateQueries({ queryKey: ['tree'] })
     qc.invalidateQueries({ queryKey: ['folderMeta'] })
     qc.invalidateQueries({ queryKey: ['gitStatus'] })
+    qc.invalidateQueries({ queryKey: ['gitDiffs'] })
   }
 
   async function throwIfError<T extends { ok: boolean; error?: string }>(

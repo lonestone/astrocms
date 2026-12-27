@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { execFile, spawn } from 'child_process'
 import { promisify } from 'util'
-import { unlink } from 'fs/promises'
+import { readFile, unlink } from 'fs/promises'
 import { join } from 'path'
 import { ROOT_DIR } from '../root.js'
 import { loadConfig, type GitFlowConfig } from '../config.js'
@@ -270,7 +270,7 @@ async function awaitRemoteCheck(): Promise<void> {
 
 export const gitRoutes = new Hono()
 
-// Git status (file list with staged info).
+// Git status (file list).
 // `-uall` enumerates files inside untracked directories individually so they
 // each get a row in the review UI instead of collapsing to just the dir.
 function remoteSnapshot() {
@@ -360,12 +360,10 @@ gitRoutes.get('/status', async (c) => {
             : indexStatus
         return {
           status,
-          staged: indexStatus !== ' ' && indexStatus !== '?',
           path,
         }
       })
-      // Sort by path so the row order stays stable when a file toggles
-      // between staged and unstaged (git's native output groups by status).
+      // Sort by path: git's native output groups by status.
       .sort((a, b) => a.path.localeCompare(b.path))
 
     const settings = await getGitSettings()
@@ -471,56 +469,23 @@ gitRoutes.get('/diffs', async (c) => {
   }
 })
 
-// Stage files. `-A` (--all) is required so new deletions stage correctly
-// (`git add -- deleted_file` alone fails with "pathspec did not match").
-// We also filter out paths that are already fully staged to stay safe if
-// the caller sends redundant entries — running `git add` on an already
-// staged deletion, for instance, would error out.
-gitRoutes.post('/stage', async (c) => {
-  const body = await c.req.json<{ paths: string[] }>()
-  if (!body.paths?.length) {
-    return c.json({ error: 'Missing paths' }, 400)
+/**
+ * Files of an in-progress merge that still contain conflict markers. Staging
+ * everything would mark them as resolved, so `/commit` checks them first.
+ */
+async function getUnresolvedFiles(): Promise<string[]> {
+  const root = await getGitRoot()
+  const out = await git('diff', '--name-only', '--diff-filter=U', '-z')
+  const unresolved: string[] = []
+  for (const path of out.split('\0').filter(Boolean)) {
+    // A file deleted on one side may be gone from the worktree.
+    const content = await readFile(join(root, path), 'utf-8').catch(() => '')
+    if (/^<{7} /m.test(content)) unresolved.push(path)
   }
-  try {
-    const statusOut = await git(
-      'status',
-      '--porcelain',
-      '-z',
-      '-uall',
-      '--',
-      ...body.paths
-    )
-    const pending = new Set<string>()
-    for (const { worktreeStatus, path } of parsePorcelainZ(statusOut)) {
-      // worktree != ' ' covers modifications, deletions, and untracked files
-      // (porcelain writes '??' for untracked).
-      if (worktreeStatus !== ' ') pending.add(path)
-    }
-    const toStage = body.paths.filter((p) => pending.has(p))
-    if (toStage.length) {
-      await git('add', '-A', '--', ...toStage)
-    }
-    return c.json({ ok: true, staged: toStage.length })
-  } catch (err) {
-    return c.json({ error: String(err) }, 500)
-  }
-})
+  return unresolved
+}
 
-// Unstage files
-gitRoutes.post('/unstage', async (c) => {
-  const body = await c.req.json<{ paths: string[] }>()
-  if (!body.paths?.length) {
-    return c.json({ error: 'Missing paths' }, 400)
-  }
-  try {
-    await git('reset', 'HEAD', '--', ...body.paths)
-    return c.json({ ok: true })
-  } catch (err) {
-    return c.json({ error: String(err) }, 500)
-  }
-})
-
-// Commit staged files and optionally push
+// Commit every change in the working tree and optionally push
 gitRoutes.post('/commit', async (c) => {
   const body = await c.req.json<{ message: string; push?: boolean }>()
   if (!body.message) {
@@ -548,6 +513,15 @@ gitRoutes.post('/commit', async (c) => {
   }
 
   try {
+    const unresolved = await getUnresolvedFiles()
+    if (unresolved.length) {
+      return c.json(
+        { error: `Resolve the merge conflicts first: ${unresolved.join(', ')}` },
+        400
+      )
+    }
+
+    await git('add', '-A')
     const commitOutput = await git('commit', '-m', body.message)
 
     let pushOutput = ''

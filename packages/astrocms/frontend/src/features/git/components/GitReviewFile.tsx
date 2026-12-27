@@ -1,11 +1,7 @@
 import React, { useState } from 'react'
 import { TbTrash } from 'react-icons/tb'
 import { GitFileDiff } from './GitFileDiff.js'
-import {
-  useGitDiscard,
-  useGitStage,
-  useGitUnstage,
-} from '../hooks/useGit.js'
+import { useGitDiscard } from '../hooks/useGit.js'
 import Button from '../../common/components/Button.js'
 import type { GitFile } from '../../../api.js'
 
@@ -31,25 +27,10 @@ function statusStyle(status: string) {
 }
 
 export function GitReviewFile({ file, diff }: Props) {
-  const stage = useGitStage()
-  const unstage = useGitUnstage()
   const discard = useGitDiscard()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
-  function setStaged(next: boolean) {
-    if (next) stage.mutate([file.path])
-    else unstage.mutate([file.path])
-  }
-
-  function handleHeaderClick(e: React.MouseEvent) {
-    // Ignore clicks coming from interactive children (checkbox, discard button)
-    // so they don't double-toggle.
-    if ((e.target as HTMLElement).closest('button, input')) return
-    setStaged(!file.staged)
-  }
-
-  function handleDiscard(e: React.MouseEvent) {
-    e.stopPropagation()
+  function handleDiscard() {
     if (confirmDiscard) {
       discard.mutate(file.path)
       setConfirmDiscard(false)
@@ -66,22 +47,9 @@ export function GitReviewFile({ file, diff }: Props) {
   return (
     <section
       id={`file-${file.path}`}
-      className={`overflow-hidden rounded-panel border bg-surface-raised transition-colors ${
-        file.staged ? 'border-border' : 'border-border opacity-80'
-      }`}
+      className="overflow-hidden rounded-panel border border-border bg-surface-raised"
     >
-      <header
-        onClick={handleHeaderClick}
-        className="sticky top-0 z-10 flex cursor-pointer select-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 md:px-4 py-2.5 transition-colors hover:bg-surface-hover"
-      >
-        <input
-          type="checkbox"
-          checked={file.staged}
-          onChange={(e) => setStaged(e.target.checked)}
-          onClick={(e) => e.stopPropagation()}
-          className="h-3.5 w-3.5 cursor-pointer accent-accent"
-          aria-label={`Include ${file.path}`}
-        />
+      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 md:px-4 py-2.5">
         <span
           className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle(
             file.status
@@ -104,10 +72,7 @@ export function GitReviewFile({ file, diff }: Props) {
             <Button
               size="sm"
               variant="ghost"
-              onClick={(e) => {
-                e.stopPropagation()
-                setConfirmDiscard(false)
-              }}
+              onClick={() => setConfirmDiscard(false)}
             >
               Keep
             </Button>

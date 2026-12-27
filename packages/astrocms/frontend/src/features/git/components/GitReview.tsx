@@ -21,9 +21,7 @@ import {
   useGitCommit,
   useGitDiffs,
   useGitPush,
-  useGitStage,
   useGitStatus,
-  useGitUnstage,
   useGitUpdateBranch,
 } from '../hooks/useGit.js'
 import { GitReviewFile } from './GitReviewFile.js'
@@ -35,8 +33,6 @@ export function GitReview() {
   const { data: branch } = useGitBranch()
   const { data: diffs = {} } = useGitDiffs()
   const commit = useGitCommit()
-  const stage = useGitStage()
-  const unstage = useGitUnstage()
   const push = useGitPush()
   const updateBranch = useGitUpdateBranch()
   const { isAuthenticated, sendInNewConversation, isRunning } =
@@ -59,11 +55,22 @@ export function GitReview() {
     if (subject) setPrTitle((prev) => prev || subject)
   }, [branch?.lastCommitSubject])
 
-  const staged = files.filter((f) => f.staged)
-  const stagedCount = staged.length
-  const canCommit = message.trim().length > 0 && stagedCount > 0 && !lockedToBase
-  const allStaged = files.length > 0 && files.every((f) => f.staged)
-  const someStaged = stagedCount > 0 && !allStaged
+  const fileCount = `${files.length} file${files.length === 1 ? '' : 's'}`
+  const canCommit =
+    files.length > 0 &&
+    !lockedToBase &&
+    !isRunning &&
+    !commit.isPending &&
+    (isAuthenticated || message.trim().length > 0)
+  const commitLabel = isRunning
+    ? 'Agent is working'
+    : commit.isPending
+      ? prMode
+        ? 'Saving'
+        : 'Publishing'
+      : prMode
+        ? `Save ${fileCount} to the branch`
+        : `Publish ${fileCount}`
 
   // Push / PR state (PR mode, working branch only).
   const openPr = branch?.openPr ?? null
@@ -82,18 +89,6 @@ export function GitReview() {
   // committed (unpushed) changes to push in PR mode.
   const showBottomBar = files.length > 0 || (prMode && !onBaseBranch && aheadOfBase > 0)
 
-  function handleToggleAll() {
-    if (allStaged) {
-      unstage.mutate(files.map((f) => f.path))
-    } else {
-      // Only send files that aren't already staged. Re-running `git add` on
-      // an already-staged deletion, for instance, fails with "pathspec did
-      // not match".
-      const toStage = files.filter((f) => !f.staged).map((f) => f.path)
-      if (toStage.length) stage.mutate(toStage)
-    }
-  }
-
   async function handleRefresh() {
     if (refreshing) return
     setRefreshing(true)
@@ -111,16 +106,29 @@ export function GitReview() {
     queryClient.invalidateQueries({ queryKey: ['gitDiffs'] })
   }
 
-  async function handleCommit() {
+  function handleCommit() {
     if (!canCommit) return
-    try {
-      // Non-PR mode keeps the old commit-and-push behavior; PR mode commits
-      // only; pushing is a separate, deliberate action that opens the PR.
-      await commit.mutateAsync({ message: message.trim(), push: !prMode })
-      setMessage('')
-    } catch {
-      // error exposed via commit.error
+    // Without the agent, commit directly with the user's message.
+    if (!isAuthenticated) {
+      // Non-PR mode commits and pushes; PR mode commits only, as pushing is a
+      // separate, deliberate action that opens the PR.
+      commit.mutate(
+        { message: message.trim(), push: !prMode },
+        { onSuccess: () => setMessage('') }
+      )
+      return
     }
+    const prompt = [
+      'Commit all the changes in the working tree, including untracked files, in a single commit with a concise conventional commit message that explains WHY.',
+      files.some((f) => f.status === 'U') &&
+        'A merge is in progress: first resolve any remaining conflicts, keeping the intent of both sides, and ask me when the right resolution is unclear.',
+      !prMode && 'Then push.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    // Always open a fresh conversation so prior context doesn't bleed in
+    // and each publish gets its own session on the backend.
+    sendInNewConversation(prompt)
   }
 
   async function handlePush() {
@@ -131,18 +139,6 @@ export function GitReview() {
       // error exposed via push.error
     }
   }
-
-  function handleAutoCommit() {
-    if (isRunning || lockedToBase) return
-    const prompt = prMode
-      ? 'Commit the staged files with a concise conventional commit message that explains WHY.'
-      : 'Commit the staged files with a concise conventional commit message that explains WHY, then push.'
-    // Always open a fresh conversation so prior context doesn't bleed in
-    // and each publish gets its own session on the backend.
-    sendInNewConversation(prompt)
-  }
-
-  const canAutoPublish = isAuthenticated && stagedCount > 0 && !lockedToBase
 
   return (
     <div className="relative flex h-full flex-col">
@@ -164,24 +160,10 @@ export function GitReview() {
                           : 'All changes are committed and pushed to the pull request.'
                         : 'All changes are committed. Push to open a pull request.'
                       : 'Everything is published.'
-                    : `${files.length} file${files.length === 1 ? '' : 's'} changed, ${stagedCount} selected to publish`}
+                    : `${fileCount} changed`}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              {files.length > 0 && (
-                <label className="flex h-8 cursor-pointer select-none items-center gap-2 rounded-md border border-border bg-surface-raised px-3 text-ui font-medium text-text transition-colors hover:bg-surface-hover">
-                  <input
-                    type="checkbox"
-                    checked={allStaged}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someStaged
-                    }}
-                    onChange={handleToggleAll}
-                    className="h-3.5 w-3.5 accent-accent"
-                  />
-                  Select all
-                </label>
-              )}
               <IconButton
                 label="Refresh"
                 onClick={handleRefresh}
@@ -274,59 +256,45 @@ export function GitReview() {
               </div>
             ) : (
               <>
-                {canAutoPublish && (
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={handleAutoCommit}
-                    disabled={isRunning}
-                    icon={<TbSparkles size={16} />}
-                    title="The agent writes the commit message"
-                    className="w-full"
-                  >
-                    {isRunning
-                      ? 'Agent is committing'
-                      : `Commit ${stagedCount} file${stagedCount === 1 ? '' : 's'} with the agent`}
-                  </Button>
-                )}
-
-                <div className="flex gap-2">
-                  <input
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey && canCommit) {
-                        e.preventDefault()
-                        handleCommit()
-                      }
-                    }}
-                    placeholder={
-                      canAutoPublish
-                        ? 'Or write your own commit message'
-                        : stagedCount === 0
-                          ? 'Select at least one file to commit'
-                          : 'Commit message'
-                    }
-                    aria-label="Commit message"
-                    className={inputClass}
-                  />
-                  <Button
-                    variant={canAutoPublish ? 'outline' : 'primary'}
-                    size="lg"
-                    onClick={() => handleCommit()}
-                    disabled={!canCommit || commit.isPending}
-                    title={prMode ? 'Commit (no push)' : 'Commit and push'}
-                    className="shrink-0"
-                  >
-                    {commit.isPending
-                      ? prMode
-                        ? 'Committing'
-                        : 'Publishing'
-                      : prMode
-                        ? 'Commit'
-                        : 'Publish'}
-                  </Button>
-                </div>
+                {files.length > 0 &&
+                  (isAuthenticated ? (
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      onClick={handleCommit}
+                      disabled={!canCommit}
+                      icon={<TbSparkles size={16} />}
+                      title="The agent describes the changes for you"
+                      className="w-full"
+                    >
+                      {commitLabel}
+                    </Button>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            handleCommit()
+                          }
+                        }}
+                        placeholder="Describe your changes"
+                        aria-label="Description of your changes"
+                        className={inputClass}
+                      />
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        onClick={handleCommit}
+                        disabled={!canCommit}
+                        className="shrink-0"
+                      >
+                        {commitLabel}
+                      </Button>
+                    </div>
+                  ))}
 
                 {prMode && !onBaseBranch && (
                   openPr ? (
@@ -373,7 +341,7 @@ export function GitReview() {
                     </div>
                   ) : (
                     <div className="text-xs text-text-muted">
-                      Commit changes, then push to open a pull request.
+                      Save changes to the branch, then push to open a pull request.
                     </div>
                   )
                 )}

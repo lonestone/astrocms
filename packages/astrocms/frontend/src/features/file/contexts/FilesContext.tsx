@@ -155,6 +155,7 @@ export function FilesProvider({ children }: { children: React.ReactNode }) {
     queryClient.invalidateQueries({ queryKey: ['file'] })
     queryClient.invalidateQueries({ queryKey: ['folderMeta'] })
     queryClient.invalidateQueries({ queryKey: ['gitStatus'] })
+    queryClient.invalidateQueries({ queryKey: ['gitDiffs'] })
   }, [queryClient])
 
   const openMenu = useCallback(

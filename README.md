@@ -19,7 +19,7 @@ Asking the built-in Claude Code agent for a new post, with every tool call visib
 ## Why AstroCMS
 
 - **No database.** Your content lives in your repo as Markdown/MDX, and AstroCMS just edits the files.
-- **Git-native workflow.** Changes are staged, committed, and pushed to GitHub directly from the UI.
+- **Git-native workflow.** Changes are reviewed, committed, and pushed to GitHub directly from the UI.
 - **Schema-aware.** Frontmatter forms are auto-generated from the Zod schemas in your `content.config.ts`.
 - **MDX-ready.** Edit rich MDX visually, including your own Astro components with typed props and slots.
 - **AI built in.** Optional Claude Code agent for drafting, rewriting, and fixing content.
@@ -30,7 +30,7 @@ Asking the built-in Claude Code agent for a new post, with every tool call visib
 - **File tree browser** for all Astro content collections
 - **Astro component discovery** for inserting your own components into MDX with prop and slot editing
 - **Media picker** to browse and upload images next to your content or in your assets directory
-- **Git integration** with status, diff, stage, commit, and push without leaving the browser
+- **Git integration** with status, diff, commit, and push without leaving the browser
 - **Claude Code agent** (optional) for AI-assisted writing and editing, with file attachments, plan mode and a choice of permission levels
 - **Password protection** for deployed instances
 
@@ -144,7 +144,7 @@ A `.env` file at the project root is auto-loaded when running `astrocms` locally
 With `git.prBasedEdits` enabled, the CMS never commits or pushes to the base branch (e.g. `main`). Instead:
 
 1. Create a working branch from the review UI ("Review changes" → **Create branch**). It always starts from the latest base.
-2. Commit as usual. Commits land on the working branch only, and nothing is pushed yet.
+2. Click **Save files to the branch** to commit all your changes. Commits land on the working branch only, and nothing is pushed yet.
 3. Push from the review UI with a title: AstroCMS pushes the branch and opens a pull request against the base. If a PR is already open for the branch, pushing just updates it and no title is needed.
 
 The review UI always shows the current branch, how far ahead of / behind the base it is (with an **Update from \<base\>** button that merges the base into the working branch), and a link to the open PR. While you are on the base branch, committing is disabled until you create a working branch.
@@ -262,7 +262,7 @@ Pick this mode for Kubernetes deployments where pods are interchangeable, for pr
 Things to know before using it:
 
 - **Slower startup.** The repo is cloned and dependencies reinstalled on every container start (expect anywhere from 10 seconds to a few minutes depending on repo size and dependency count).
-- **Local commits must be pushed before the container stops.** Anything committed in the CMS but not yet pushed is lost when the container is recreated. The "Commit and push" button in the CMS is the only safe workflow.
+- **Local commits must be pushed before the container stops.** Anything committed in the CMS but not yet pushed is lost when the container is recreated. The **Publish** button in the review UI (or **Push** with [PR-based edits](#pr-based-edits)) is the only safe workflow.
 - **Claude Code re-login on every start.** Without the persistent `/data` volume, you have to re-authenticate Claude Code each time the container comes up.
 - **Bandwidth and rate limits.** Frequent restarts mean frequent clones; on large repos this can hit GitHub's rate limits or slow cold starts noticeably.
 

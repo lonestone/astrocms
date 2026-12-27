@@ -376,8 +376,6 @@ describe('git routes in PR-based edits mode', () => {
     // forget remote check may still be in flight, but /status derives
     // ahead/behind from local refs, so the count must already be correct.
     await writeFile(join(fx.root, 'index.md'), '# v2\n')
-    const staged = await post(app, '/stage', { paths: ['index.md'] })
-    expect(staged.status).toBe(200)
     const res = await post(app, '/commit', { message: 'ahead' })
     expect(res.status).toBe(200)
 
@@ -720,36 +718,46 @@ describe('git routes (existing behavior)', () => {
     expect(await readFile(join(fx.root, 'index.md'), 'utf-8')).toBe('# v3\n')
   })
 
-  it('/stage and /unstage toggle the staged flag', async () => {
+  it('/commit includes every change: modified, untracked and deleted files', async () => {
     const fx = await makeFixture(null)
     createdDirs.push(fx.dir)
+    await writeFile(join(fx.root, 'old.md'), 'old\n')
+    await git(fx.root, 'add', '.')
+    await git(fx.root, 'commit', '-m', 'old')
     const app = await importRoutes(fx.root)
 
-    // Tracked modification.
     await writeFile(join(fx.root, 'index.md'), '# Changed\n')
-    let body: any = await (await app.request('/status')).json()
-    expect(body.files.find((f: any) => f.path === 'index.md')).toEqual({
-      status: 'M',
-      staged: false,
-      path: 'index.md',
-    })
-
-    expect((await post(app, '/stage', { paths: ['index.md'] })).status).toBe(200)
-    body = await (await app.request('/status')).json()
-    expect(body.files.find((f: any) => f.path === 'index.md')?.staged).toBe(true)
-
-    expect((await post(app, '/unstage', { paths: ['index.md'] })).status).toBe(200)
-    body = await (await app.request('/status')).json()
-    expect(body.files.find((f: any) => f.path === 'index.md')?.staged).toBe(false)
-
-    // Untracked file.
     await writeFile(join(fx.root, 'new.txt'), 'hello\n')
-    body = await (await app.request('/status')).json()
-    expect(body.files.find((f: any) => f.path === 'new.txt')?.staged).toBe(false)
+    await rm(join(fx.root, 'old.md'))
 
-    expect((await post(app, '/stage', { paths: ['new.txt'] })).status).toBe(200)
-    body = await (await app.request('/status')).json()
-    expect(body.files.find((f: any) => f.path === 'new.txt')?.staged).toBe(true)
+    expect((await post(app, '/commit', { message: 'all' })).status).toBe(200)
+
+    const body: any = await (await app.request('/status')).json()
+    expect(body.files).toEqual([])
+    expect(
+      await git(fx.root, 'show', '--name-status', '--no-renames', '--format=', 'HEAD')
+    ).toBe('M\tindex.md\nA\tnew.txt\nD\told.md')
+  })
+
+  it('/commit refuses files that still contain conflict markers', async () => {
+    const fx = await makeFixture(null)
+    createdDirs.push(fx.dir)
+    await git(fx.root, 'switch', '-c', 'other')
+    await writeFile(join(fx.root, 'index.md'), '# Theirs\n')
+    await git(fx.root, 'commit', '-am', 'theirs')
+    await git(fx.root, 'switch', 'main')
+    await writeFile(join(fx.root, 'index.md'), '# Ours\n')
+    await git(fx.root, 'commit', '-am', 'ours')
+    await expect(git(fx.root, 'merge', 'other')).rejects.toThrow()
+
+    const app = await importRoutes(fx.root)
+    const res = await post(app, '/commit', { message: 'merge' })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toContain('index.md')
+
+    // Once edited, the file is staged as resolved by the commit itself.
+    await writeFile(join(fx.root, 'index.md'), '# Both\n')
+    expect((await post(app, '/commit', { message: 'merge' })).status).toBe(200)
   })
 
   it('/diffs returns per-file diffs including untracked files', async () => {
