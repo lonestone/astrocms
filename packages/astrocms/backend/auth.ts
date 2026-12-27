@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie } from 'hono/cookie'
+import { parse } from 'hono/utils/cookie'
 
 export const AUTH_COOKIE = 'astrocms_auth'
 
@@ -45,9 +46,15 @@ export function getSessionToken(c: Context): string | undefined {
   return getCookie(c, AUTH_COOKIE)
 }
 
+/** Same check as `authMiddleware`, from a raw `Cookie` header. */
+export function isAuthorized(cookieHeader: string | undefined): boolean {
+  if (!isAuthRequired()) return true
+  return isValidToken(parse(cookieHeader ?? '', AUTH_COOKIE)[AUTH_COOKIE])
+}
+
 export const authMiddleware: MiddlewareHandler = async (c, next) => {
   if (!isAuthRequired()) return next()
-  if (c.req.path.includes('/api/auth/')) return next()
+  if (c.req.path.startsWith('/astrocms/api/auth/')) return next()
   const token = getSessionToken(c)
   if (!isValidToken(token)) return c.json({ error: 'Unauthorized' }, 401)
   return next()

@@ -17,7 +17,7 @@ import { configRoutes } from './routes/config.js'
 import { collectionsRoutes } from './routes/collections.js'
 import { authRoutes } from './routes/auth.js'
 import { purgeOldAttachments } from './attachments.js'
-import { authMiddleware } from './auth.js'
+import { authMiddleware, isAuthRequired } from './auth.js'
 import { createDevProxy } from './dev-proxy.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -129,6 +129,11 @@ function tryListen(port: number, maxAttempts = 10): void {
     console.log(`Project root: ${ROOT_DIR}`)
     if (devPort) {
       console.log(`Proxying root to dev server on port ${devPort}`)
+    }
+    if (!isAuthRequired()) {
+      console.warn(
+        'ASTROCMS_PASSWORD is not set: anyone who can reach this port can edit files and run code. Set it before exposing AstroCMS to a network.'
+      )
     }
   })
 }

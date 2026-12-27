@@ -127,7 +127,7 @@ Deployment-only environment variables:
 
 | Env var | Description | Default |
 |---|---|---|
-| `ASTROCMS_PASSWORD` | Optional password protection | *(none)* |
+| `ASTROCMS_PASSWORD` | Password protecting the CMS and the proxied website dev server. Required for any instance reachable from a network. | *(none)* |
 | `ASTROCMS_DEV_CMD` | Command to start the website dev server inside the container. When set, AstroCMS proxies the root path to the dev server. | *(none)* |
 | `ASTROCMS_DEV_PORT` | Port the dev server listens on (used for the proxy and for probing). | `4321` when `ASTROCMS_DEV_CMD` is set |
 | `ASTROCMS_INSTALL_CMD` | Override the project dependency install command in the container. By default the entrypoint auto-detects npm / pnpm / yarn / bun from the lockfile. | *(auto-detected)* |
@@ -275,7 +275,9 @@ ASTROCMS_DEV_CMD=npm run dev
 ASTROCMS_DEV_PORT=4321
 ```
 
-With that, `http://localhost:4001/` serves the live site and `http://localhost:4001/astrocms` serves the CMS. A "Preview" button also appears in the CMS header whenever the dev server is reachable. Without `ASTROCMS_DEV_CMD`, the root path redirects to `/astrocms`.
+With that, `http://localhost:4001/` serves the website and `http://localhost:4001/astrocms` serves the CMS. A "Preview" button also appears in the CMS header whenever the dev server is reachable. Without `ASTROCMS_DEV_CMD`, the root path redirects to `/astrocms`.
+
+This website is a preview for editors, running on a development server. With `ASTROCMS_PASSWORD` set, it requires the same login as the CMS. Always set a password on a deployed instance: a dev server exposed to the internet lets attackers read files and run code in the container (see [CVE-2026-140097](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Host the public website from a production build, and keep the project's Astro and Vite versions up to date.
 
 ### Generating a GitHub PAT
 

@@ -2,10 +2,14 @@ import { request as httpRequest } from 'http'
 import type { IncomingMessage } from 'http'
 import type { Duplex } from 'stream'
 import type { Context } from 'hono'
+import { isAuthorized } from './auth.js'
 
 /**
  * Pass-through proxy to the website dev server, for HTTP requests and for the
  * WebSocket that Vite uses for live reload.
+ *
+ * A dev server can read files and run code on the machine, and is not built to
+ * face the internet, so everything here requires the CMS session.
  */
 export function createDevProxy(devPort: string) {
   // Vite may bind to either IPv4 (127.0.0.1) or IPv6 (::1) depending on the
@@ -15,6 +19,11 @@ export function createDevProxy(devPort: string) {
     preferredHost ? [preferredHost] : ['127.0.0.1', '::1']
 
   async function handleRequest(c: Context): Promise<Response> {
+    if (!isAuthorized(c.req.header('cookie'))) {
+      const isPage =
+        c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')
+      return isPage ? c.redirect('/astrocms/') : c.text('Unauthorized', 401)
+    }
     const incoming = new URL(c.req.url)
     const pathAndQuery = incoming.pathname + incoming.search
     const headers = new Headers(c.req.raw.headers)
@@ -62,6 +71,13 @@ export function createDevProxy(devPort: string) {
   function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
     // A browser tab closing abruptly must not crash the CMS.
     socket.on('error', () => socket.destroy())
+
+    if (!isAuthorized(req.headers.cookie)) {
+      socket.end(
+        'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'
+      )
+      return
+    }
 
     const connect = ([host, ...otherHosts]: string[]) => {
       const proxyReq = httpRequest({
